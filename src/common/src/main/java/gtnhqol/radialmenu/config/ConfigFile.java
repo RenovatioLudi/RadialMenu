@@ -118,9 +118,30 @@ public final class ConfigFile {
             }
         }
 
-        /** Takes the text if it is valid and the default if it is not. */
+        /** A number outside the range, moved to the nearest end of it, as Forge does; null for anything else. */
+        private Object clamped(String text) {
+            try {
+                if (type() == int.class) {
+                    Config.RangeInt range = field.getAnnotation(Config.RangeInt.class);
+                    if (range == null) return null;
+                    return Math.max(range.min(), Math.min(range.max(), Integer.parseInt(text.trim())));
+                }
+                if (type() == float.class) {
+                    Config.RangeFloat range = field.getAnnotation(Config.RangeFloat.class);
+                    float number = Float.parseFloat(text.trim());
+                    if (range == null || Float.isNaN(number)) return null;
+                    return Math.max(range.min(), Math.min(range.max(), number));
+                }
+            } catch (NumberFormatException e) {
+                // Not a number: the default.
+            }
+            return null;
+        }
+
+        /** Takes the text if it is valid, the nearest bound for a number out of range, and else the default. */
         public void set(String text) {
             Object value = parse(text);
+            if (value == null) value = clamped(text);
             if (value == null) value = parse(defaultValue());
             try {
                 field.set(null, value);

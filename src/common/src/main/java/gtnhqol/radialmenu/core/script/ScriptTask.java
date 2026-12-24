@@ -262,6 +262,14 @@ public final class ScriptTask {
         }
     }
 
+    /** An Error so that a script's own pcall cannot catch it and carry on looping. */
+    private static final class Overrun extends Error {
+
+        Overrun(String message) {
+            super(message, null, false, false);
+        }
+    }
+
     /**
      * Stops a script that is spending the client's tick rather than waiting.
      *
@@ -275,11 +283,11 @@ public final class ScriptTask {
         public Varargs invoke(Varargs args) {
             instructionsThisResume += HOOK_INTERVAL;
             if (instructionsThisResume > limits.instructionsPerResume) {
-                throw new LuaError(
+                throw new Overrun(
                     "script ran " + limits.instructionsPerResume + " instructions without waiting for anything");
             }
             if (System.nanoTime() > resumeDeadlineNanos) {
-                throw new LuaError(
+                throw new Overrun(
                     "script ran for more than " + limits.nanosPerResume / 1_000_000L + "ms without waiting");
             }
             return LuaValue.NONE;

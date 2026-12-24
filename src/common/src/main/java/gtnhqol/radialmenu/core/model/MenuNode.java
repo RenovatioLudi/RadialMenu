@@ -213,6 +213,32 @@ public class MenuNode {
         return last + 1;
     }
 
+    /** How many more entries this menu takes: a fixed wheel stops at its last sector, a dynamic one does not. */
+    public int room() {
+        if (layoutOrDefault().mode != SlotLayout.Mode.FIXED) {
+            return Integer.MAX_VALUE;
+        }
+        int taken = 0;
+        for (MenuNode child : childrenOrEmpty()) {
+            if (child != null) {
+                taken++;
+            }
+        }
+        return Math.max(0, SlotLayout.MAX_SLOTS - taken);
+    }
+
+    /**
+     * Where an entry moved here goes: the append position, or on a fixed wheel whose last sector is taken, the first
+     * empty one. Only meaningful while {@link #room()} is not zero.
+     */
+    public int freeIndex() {
+        int index = appendIndex();
+        if (layoutOrDefault().mode != SlotLayout.Mode.FIXED || index < SlotLayout.MAX_SLOTS) {
+            return index;
+        }
+        return childrenOrEmpty().indexOf(null);
+    }
+
     /**
      * Grows the child list so every sector of a fixed-size wheel has a position, padding with nulls. Dynamic wheels
      * need no padding, since their sector count follows the list length.

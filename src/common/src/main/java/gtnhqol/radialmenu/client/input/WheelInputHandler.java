@@ -1,5 +1,7 @@
 package gtnhqol.radialmenu.client.input;
 
+import gtnhqol.radialmenu.Platform;
+
 import gtnhqol.radialmenu.legacy.Mc;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
@@ -83,7 +85,9 @@ public class WheelInputHandler {
             GuiStack.requestOpen(new GuiProfileManager());
         }
 
-        boolean down = KeyInjector.isPhysicallyDown(WheelKeyBindings.openWheel);
+        // The modifier only has to be there to open the wheel; letting go of it first does not close it.
+        boolean down = KeyInjector.isPhysicallyDown(WheelKeyBindings.openWheel)
+            && (wheelKeyDown || Platform.modifierDown.test(WheelKeyBindings.openWheel));
         if (down != wheelKeyDown) {
             wheelKeyDown = down;
             if (down) {

@@ -43,6 +43,8 @@ public final class ForgeEntry {
             RadialClient.init(FMLPaths.GAMEDIR.get());
 
             Platform.keyEvent = key -> ForgeHooksClient.onKeyInput(key, 0, 1, 0);
+            Platform.modifierDown = binding -> binding.getKeyModifier() == KeyModifier.NONE
+                    || binding.getKeyModifier().isActive(null);
             Platform.modifierOf = binding -> {
                 KeyModifier modifier = binding.getKeyModifier();
                 return Modifiers.of(modifier == KeyModifier.SHIFT, modifier == KeyModifier.CONTROL,

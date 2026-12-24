@@ -42,6 +42,8 @@ public final class NeoForgeClient {
         //#else
         Platform.keyEvent = key -> ClientHooks.onKeyInput(new KeyEvent(key, 0, 0, false), 1);
         //#endif
+        Platform.modifierDown = binding -> binding.getKeyModifier() == KeyModifier.NONE
+            || binding.getKeyModifier().isActive(null);
         Platform.modifierOf = binding -> {
             KeyModifier modifier = binding.getKeyModifier();
             //#if <=1.21.1

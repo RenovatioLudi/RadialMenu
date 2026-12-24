@@ -2,6 +2,7 @@ package gtnhqol.radialmenu.client.icon;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,19 +13,22 @@ import com.mojang.brigadier.StringReader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.util.datafix.fixes.ItemStackTheFlatteningFix;
+import net.minecraft.SharedConstants;
+import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.util.datafix.fixes.References;
+import com.mojang.serialization.Dynamic;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-//#if <=1.20.1
-import net.minecraft.nbt.CompoundTag;
-//#else
+//#if >1.20.1
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.NbtOps;
 //#endif
 
 import gtnhqol.radialmenu.RadialMenu;
@@ -62,15 +66,64 @@ public final class GameItems {
         try {
             if (id.indexOf('[') >= 0 || id.indexOf('{') >= 0) return parse(id);
             Item item = meta > 0 ? null : lookup(id);
-            if (item == null) {
-                String renamed = ItemStackTheFlatteningFix.updateItem(qualified(id), Math.max(0, meta));
-                item = renamed == null ? lookup(id) : lookup(renamed);
-            }
-            return item == null ? ItemStack.EMPTY : new ItemStack(item);
+            if (item != null) return new ItemStack(item);
+            return UPGRADED.computeIfAbsent(id + '#' + meta, k -> upgrade(qualified(id), Math.max(0, meta))).copy();
         } catch (Exception broken) {
             RadialMenu.LOGGER.warn("Unknown item '{}'", id, broken);
             return ItemStack.EMPTY;
         }
+    }
+
+    /** Old names already looked up: the game's upgrade is too slow to run for every frame. */
+    private static final Map<String, ItemStack> UPGRADED = new HashMap<>();
+
+    /** The item's 1.7.10 version. */
+    private static final int OLD_DATA_VERSION = 99;
+
+    /** An old name and its number, taken through the upgrade the game gives an old world. */
+    private static ItemStack upgrade(String id, int meta) {
+        ItemStack stack = id.equals("minecraft:spawn_egg") ? spawnEgg(meta) : upgradeOld(id, meta);
+        if (stack.isEmpty()) RadialMenu.LOGGER.warn("Unknown item '{}' with metadata {}", id, meta);
+        return stack;
+    }
+
+    /** 1.7.10 numbered its spawn eggs by entity. The game's upgrade fails on these on some versions. */
+    private static ItemStack spawnEgg(int meta) {
+        String[] mobs = SPAWN_EGGS.split(" ");
+        for (int i = 0; i < mobs.length; i += 2) {
+            if (Integer.parseInt(mobs[i]) != meta) continue;
+            Item egg = lookup("minecraft:" + mobs[i + 1] + "_spawn_egg");
+            return egg == null ? ItemStack.EMPTY : new ItemStack(egg);
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static final String SPAWN_EGGS = "50 creeper 51 skeleton 52 spider 54 zombie 55 slime 56 ghast "
+        + "57 zombified_piglin 58 enderman 59 cave_spider 60 silverfish 61 blaze 62 magma_cube 65 bat 66 witch "
+        + "90 pig 91 sheep 92 cow 93 chicken 94 squid 95 wolf 96 mooshroom 98 ocelot 100 horse 120 villager";
+
+    private static ItemStack upgradeOld(String id, int meta) {
+        CompoundTag old = new CompoundTag();
+        old.putString("id", id);
+        old.putByte("Count", (byte) 1);
+        old.putShort("Damage", (short) meta);
+        // Without a tag the upgrade does not read a potion's number.
+        old.put("tag", new CompoundTag());
+        //#if <=1.21.1
+        int current = SharedConstants.getCurrentVersion().getDataVersion().getVersion();
+        //#else
+        int current = SharedConstants.getCurrentVersion().dataVersion().version();
+        //#endif
+        Tag upgraded = DataFixers.getDataFixer()
+            .update(References.ITEM_STACK, new Dynamic<Tag>(NbtOps.INSTANCE, old), OLD_DATA_VERSION, current)
+            .getValue();
+        //#if <=1.20.1
+        return ItemStack.of((CompoundTag) upgraded);
+        //#else
+        return ItemStack.CODEC.parse(registries().createSerializationContext(NbtOps.INSTANCE), upgraded)
+            .result()
+            .orElse(ItemStack.EMPTY);
+        //#endif
     }
 
     private static String qualified(String id) {

@@ -546,6 +546,9 @@ replaces its contents in place; `menu.close()` takes it down.
 What `lookingAt` gives back: `kind` (`"block"` or `"entity"`), `id`, `label`, `meta`, `x`, `y`, `z`. Its reach is the
 player's own, so a block out of range is thin air.
 
+Ids are today's (`minecraft:zombie`, where 1.7.10 gave `Zombie`) and `meta` is always 0, so a script from 1.7.10 that
+compares either needs changing.
+
 ### Chunks
 
 | Call | Gives |

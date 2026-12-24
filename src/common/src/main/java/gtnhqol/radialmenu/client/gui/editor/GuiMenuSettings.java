@@ -540,7 +540,7 @@ public class GuiMenuSettings extends UiScreen {
         if (moved == null) {
             return;
         }
-        GuiStack.push(new GuiMenuPicker(menu, moved, new GuiMenuPicker.Result() {
+        GuiStack.push(new GuiMenuPicker(menu, moved, pendingMoves, new GuiMenuPicker.Result() {
 
             @Override
             public void onMenuPicked(MenuNode target) {
@@ -584,7 +584,7 @@ public class GuiMenuSettings extends UiScreen {
         for (MenuNode[] move : pendingMoves) {
             MenuNode node = move[0];
             MenuNode target = move[1];
-            target.setChildAt(target.appendIndex(), node);
+            target.setChildAt(target.freeIndex(), node);
             target.ensureSlotCapacity();
         }
 

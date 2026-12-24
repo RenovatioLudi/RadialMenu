@@ -151,7 +151,7 @@ That puts "Top" at 12 o'clock and, on an 8-slot wheel, "Bottom" at 4:30. The `nu
 
 | `kind` | `id` | Notes |
 |---|---|---|
-| `"item"` | Registry name, e.g. `minecraft:diamond_pickaxe`, with components in the `/give` form where they change the look, e.g. `minecraft:potion[potion_contents={potion:"minecraft:swiftness"}]` (on 1.20.1, `minecraft:potion{Potion:"minecraft:swiftness"}`) | `meta` is only read for names from 1.7.10, which are converted to today's item. Items keep their own colours; `color` is ignored. |
+| `"item"` | Registry name, e.g. `minecraft:diamond_pickaxe`, with components in the `/give` form where they change the look, e.g. `minecraft:potion[potion_contents={potion:"minecraft:swiftness"}]` (on 1.20.1, `minecraft:potion{Potion:"minecraft:swiftness"}`) | `meta` is only read for names from 1.7.10, which are converted to today's item. A 1.7.10 name that today means a different item (`minecraft:snow`, `melon`, `nether_brick`, `pumpkin`, `stone_stairs`, `grass`) shows today's. Items keep their own colours; `color` is ignored. |
 | `"sprite"` | `phosphor:<name>` | 1512 bundled monochrome icons. Names are listed in `assets/radialmenu/icons/phosphor.json` inside the jar — e.g. `phosphor:sword`, `phosphor:axe`, `phosphor:gear`, `phosphor:house`. The `phosphor:` prefix is required. |
 | `"file"` | File name inside `RadialMenu/icons/` | e.g. `backpack.png`. The player has to put the file there. |
 | `"effect"` | An effect's id, e.g. `minecraft:speed`. The 1.7.10 names such as `potion.moveSpeed` still work | Drawn with the effect's own icon, so modded effects work too. Carries its own colours; `color` is ignored. |

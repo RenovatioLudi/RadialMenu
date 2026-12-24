@@ -7,6 +7,8 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
@@ -81,10 +83,15 @@ public final class ScriptStore {
         dirty = false;
 
         File file = new File(ProfileStorage.rootDir(), FILE);
+        // Written beside the file and moved over it, so a crash half way leaves the old one.
+        File temp = new File(ProfileStorage.rootDir(), FILE + ".tmp");
         Writer writer = null;
         try {
-            writer = new OutputStreamWriter(new FileOutputStream(file), "UTF-8");
+            writer = new OutputStreamWriter(new FileOutputStream(temp), "UTF-8");
             GSON.toJson(values, writer);
+            writer.close();
+            writer = null;
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
         } catch (Exception failure) {
             RadialMenu.LOGGER.warn("Could not write the script store", failure);
         } finally {
@@ -122,8 +129,17 @@ public final class ScriptStore {
             }
         } catch (Exception failure) {
             // A store nobody can read is a store that starts empty. Refusing to run scripts because a file somebody
-            // hand-edited has a stray comma would be a far worse answer than losing what it remembered.
-            RadialMenu.LOGGER.warn("Could not read the script store; starting from empty", failure);
+            // hand-edited has a stray comma would be a far worse answer. The file is kept under another name, since
+            // the next write would otherwise replace it.
+            close(reader);
+            reader = null;
+            File kept = new File(ProfileStorage.rootDir(), FILE + ".bad");
+            RadialMenu.LOGGER.warn("Could not read the script store; keeping it as " + kept.getName(), failure);
+            try {
+                Files.move(file.toPath(), kept.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            } catch (Exception stuck) {
+                RadialMenu.LOGGER.warn("Could not move the script store aside", stuck);
+            }
         } finally {
             close(reader);
         }

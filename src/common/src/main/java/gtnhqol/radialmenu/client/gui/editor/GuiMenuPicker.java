@@ -73,7 +73,11 @@ public class GuiMenuPicker extends UiScreen {
 
     private final List<int[]> rowPositions = new ArrayList<>();
 
-    public GuiMenuPicker(MenuNode origin, MenuNode moved, Result result) {
+    /** Moves already picked and not yet saved, which have their places spoken for. */
+    private final List<MenuNode[]> pending;
+
+    public GuiMenuPicker(MenuNode origin, MenuNode moved, List<MenuNode[]> pending, Result result) {
+        this.pending = pending;
         this.origin = origin;
         this.moved = moved;
         this.result = result;
@@ -117,7 +121,7 @@ public class GuiMenuPicker extends UiScreen {
                 label(menus.get(i)));
             // The menu the entry is leaving is drawn but cannot be chosen: moving it there would do nothing, and
             // leaving the row out would put a gap in the tree where the player is standing.
-            row.enabled = menus.get(i) != origin;
+            row.enabled = takes(menus.get(i));
             this.buttonList.add(row);
             rowPositions.add(new int[] { contentLeft() + indent, y });
             y += Ui.STEP;
@@ -164,10 +168,23 @@ public class GuiMenuPicker extends UiScreen {
         }
     }
 
+    private boolean takes(MenuNode node) {
+        if (node == origin) {
+            return false;
+        }
+        int coming = 0;
+        for (MenuNode[] move : pending) {
+            if (move[1] == node) {
+                coming++;
+            }
+        }
+        return node.room() > coming;
+    }
+
     /** Whether anything in the list can actually be chosen - the menu being left does not count. */
     private boolean hasTarget() {
         for (MenuNode node : menus) {
-            if (node != origin) {
+            if (takes(node)) {
                 return true;
             }
         }

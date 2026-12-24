@@ -69,7 +69,9 @@ public final class ExtraActionExecutor implements IActionExecutor {
 
     /** Opens chat with the line typed and not sent. A space at the end is kept, so the player can carry on. */
     private static boolean draft(ActionSpec spec, LocalPlayer player) {
-        String text = Placeholders.apply(spec.getString(ExtraActions.PARAM_DRAFT, ""), ChatSender.context(player));
+        // Filtered like a sent line: the player only has to press Enter.
+        String text = ChatSender.typeable(
+            Placeholders.apply(spec.getString(ExtraActions.PARAM_DRAFT, ""), ChatSender.context(player)));
         //#if <=1.21.1
         Mc.open(new ChatScreen(text));
         //#else

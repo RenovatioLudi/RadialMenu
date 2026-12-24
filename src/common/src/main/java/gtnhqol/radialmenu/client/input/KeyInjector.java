@@ -2,6 +2,7 @@ package gtnhqol.radialmenu.client.input;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Set;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -40,6 +41,8 @@ public final class KeyInjector {
     /** Bindings currently carrying the lent key, by identity - two bindings can compare equal and must not share. */
     private static final Set<KeyMapping> LENT = Collections.newSetFromMap(new IdentityHashMap<>());
 
+    private static final Map<KeyMapping, Integer> WRITTEN = new IdentityHashMap<>();
+
     private KeyInjector() {}
 
     /**
@@ -54,15 +57,19 @@ public final class KeyInjector {
 
     /** Gives the key back, so the binding reads as unbound again everywhere the player might look at it. */
     private static void returnKeyCode(KeyMapping binding) {
-        if (LENT.remove(binding)) {
+        // A player who gave the binding a key while it was held keeps that key.
+        if (LENT.remove(binding) && keyOf(binding).equals(Platform.keyboardKey(LENT_KEY_CODE))) {
             access(binding).radialmenu$setKey(InputConstants.UNKNOWN);
         }
     }
 
     /** Takes the lent keys off for the time it takes to save the options, or puts them back on. */
     public static void showLentKeys(boolean shown) {
+        InputConstants.Key lent = Platform.keyboardKey(LENT_KEY_CODE);
         for (KeyMapping binding : LENT) {
-            access(binding).radialmenu$setKey(shown ? Platform.keyboardKey(LENT_KEY_CODE) : InputConstants.UNKNOWN);
+            if (keyOf(binding).equals(shown ? InputConstants.UNKNOWN : lent)) {
+                access(binding).radialmenu$setKey(shown ? lent : InputConstants.UNKNOWN);
+            }
         }
     }
 
@@ -110,6 +117,10 @@ public final class KeyInjector {
     private static void holdKeys(KeyMapping binding) {
         InputConstants.Key key = keyOf(binding);
         if (onKeyboard(key)) {
+            Integer before = WRITTEN.put(binding, key.getValue());
+            if (before != null && before != key.getValue()) {
+                KeyBuffer.set(before, false);
+            }
             KeyBuffer.set(key.getValue(), true);
         }
         ModifierKeys.hold(Platform.modifierOf.apply(binding));
@@ -123,6 +134,11 @@ public final class KeyInjector {
         InputConstants.Key key = keyOf(binding);
         if (onKeyboard(key)) {
             KeyBuffer.set(key.getValue(), false);
+        }
+        // The key it was on when it was pressed, if the player has rebound it since.
+        Integer written = WRITTEN.remove(binding);
+        if (written != null) {
+            KeyBuffer.set(written, false);
         }
         Modifiers own = Platform.modifierOf.apply(binding);
         ModifierKeys.release(own);

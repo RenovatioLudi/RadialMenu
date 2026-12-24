@@ -33,7 +33,8 @@ The "Extra" tab in the editor has things the 1.7.10 mod does not do:
 - copy a line to the clipboard
 - open chat with a line typed for you to finish
 - open options, video, sound, control, key bind or statistics screens
-- use an item from anywhere in your inventory, then go back to what you were holding
+- use an item from anywhere in your inventory, then go back to what you were holding (it works as a right click, so
+  if the item does nothing, the one in your off hand is used)
 - put on a saved set of armour and off-hand item
 
 For sneak, sprint or walk locks, use a keybinding entry in toggle mode.
@@ -41,6 +42,11 @@ For sneak, sprint or walk locks, use a keybinding entry in toggle mode.
 ## Differences from 1.7.10
 
 - `{y}` and the script's `player.y` are the height of your feet. On 1.7.10 they were at eye height.
+- `world.lookingAt()` gives today's ids and a `meta` of 0, so old scripts that compare them need changing.
+- A few 1.7.10 item names now mean something else (`snow`, `melon`, `nether_brick`, `pumpkin`, `stone_stairs`,
+  `grass`). Pick those icons again.
+- Player heads saved by 1.7.10 are fetched again the next time you see the player.
+- A profile is named after its file, so a copied file is a profile of its own.
 - The config screen is a recreation of the Forge 1.7.10 one that the original uses.
 - The scroll arrows over the action tabs show `<` and `>` instead of `...`.
 

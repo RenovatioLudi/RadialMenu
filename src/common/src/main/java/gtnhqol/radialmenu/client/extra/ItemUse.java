@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
 //#if <=1.21.1
 import net.minecraft.world.inventory.ClickType;
 //#else
@@ -75,7 +76,7 @@ public final class ItemUse {
     public static boolean start(String id) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || player.isSpectator()) {
+        if (player == null || player.isSpectator() || !player.isAlive()) {
             return false;
         }
         ItemStack wanted = GameItems.stack(id, 0);
@@ -155,6 +156,11 @@ public final class ItemUse {
     public static void onClientTick() {
         Task current = task;
         if (current == null) {
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player == null || !player.isAlive()) {
+                QUEUE.clear();
+                return;
+            }
             String next = QUEUE.poll();
             if (next != null) {
                 start(next);
@@ -165,9 +171,9 @@ public final class ItemUse {
         KeyMapping use = mc.options.keyUse;
         if (mc.player != current.player) {
             KeyInjector.release(use);
+            QUEUE.clear();
             if (mc.player == null || mc.player.connection != current.connection) {
                 task = null;
-                QUEUE.clear();
                 return;
             }
             // Another dimension, or back from the dead: put the inventory back as far as it still matches.
@@ -187,22 +193,24 @@ public final class ItemUse {
                 if (selected(current.player) != current.used || current.player.getMainHandItem()
                     .getItem() != current.item || current.ticks > LONGEST_WAIT) {
                     advance(current, Stage.SETTLING);
-                } else if (Mc.screen() == null || InputPassthrough.isActive()) {
+                } else if (!current.player.isUsingItem() && (Mc.screen() == null || InputPassthrough.isActive())) {
+                    // Not while something is already in use, such as a raised shield: the press would do nothing.
                     KeyInjector.press(use);
                     advance(current, Stage.PRESSED);
                 }
                 break;
             case PRESSED:
-                if (current.player.isUsingItem() && heldOpenEnded(current.player)) {
+                if (!usingWanted(current)) {
+                    // Nothing to hold. The game may have gone on to the off hand, which was not asked for.
+                    KeyInjector.release(use);
+                    advance(current, Stage.SETTLING);
+                } else if (heldOpenEnded(current.player)) {
                     // Left in hand, for the player to draw or raise.
                     KeyInjector.release(use);
                     task = null;
-                } else if (current.player.isUsingItem()) {
+                } else {
                     KeyInjector.hold(use);
                     advance(current, Stage.HOLDING);
-                } else {
-                    KeyInjector.release(use);
-                    advance(current, Stage.SETTLING);
                 }
                 break;
             case HOLDING:
@@ -220,6 +228,12 @@ public final class ItemUse {
                 }
                 break;
         }
+    }
+
+    private static boolean usingWanted(Task current) {
+        return current.player.isUsingItem() && current.player.getUsedItemHand() == InteractionHand.MAIN_HAND
+            && current.player.getUseItem()
+                .getItem() == current.item;
     }
 
     /** A bow or a shield, and a crossbow being loaded, which before 26.1 counts down but does not end by itself. */

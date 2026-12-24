@@ -30,7 +30,7 @@ public final class ChatSender {
         if (mc.player == null) {
             return;
         }
-        String text = Placeholders.apply(rawText, context(mc.player))
+        String text = typeable(Placeholders.apply(rawText, context(mc.player)))
             .trim();
         if (text.length() > MAX_LINE) {
             text = text.substring(0, MAX_LINE);
@@ -47,6 +47,20 @@ public final class ChatSender {
             mc.player.connection.sendChat(text);
         }
         RadialMenu.LOGGER.debug("Sent: {}", text);
+    }
+
+    /** Only what a player can type: a server disconnects whoever sends a section sign or a control character. */
+    static String typeable(String text) {
+        StringBuilder kept = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\t') {
+                kept.append(' ');
+            } else if (c >= ' ' && c != 127 && c != '\u00a7') {
+                kept.append(c);
+            }
+        }
+        return kept.toString();
     }
 
     /** Values available to {@code {name}} placeholders. */

@@ -138,10 +138,9 @@ public final class ProfileStorage {
         try {
             reader = new InputStreamReader(new FileInputStream(file), UTF_8);
             Profile profile = ConfigCodec.readProfile(reader);
-            if (profile.name == null || profile.name.trim()
-                .isEmpty()) {
-                profile.name = name;
-            }
+            // The file is what a profile is called. A copied or shared file still says the name it was saved under,
+            // and believing it would write every change over that other profile.
+            profile.name = name;
             return profile;
         } catch (Exception e) {
             RadialMenu.LOGGER.error("Failed to read profile " + file.getName() + ", ignoring it", e);

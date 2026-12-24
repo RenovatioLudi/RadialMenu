@@ -1,6 +1,7 @@
 package gtnhqol.radialmenu;
 
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.IntConsumer;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -16,6 +17,9 @@ public final class Platform {
 
     /** The modifier a binding wants held with its key, which only NeoForge and Forge bindings have. */
     public static Function<KeyMapping, Modifiers> modifierOf = binding -> Modifiers.NONE;
+
+    /** Whether the modifier a binding was given is down, as the loader counts it: Ctrl means Command on a Mac. */
+    public static Predicate<KeyMapping> modifierDown = binding -> true;
 
     private Platform() {}
 

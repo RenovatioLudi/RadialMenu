@@ -122,6 +122,11 @@ public class LuaThread extends LuaValue {
 		LuaValue.assert_(func != null, "function cannot be null");
 		state = new State(globals, this, func);
 		this.globals = globals;
+		// A coroutine made by a script runs under the same watchdog as the script.
+		if (globals.running != null) {
+			state.hookfunc = globals.running.state.hookfunc;
+			state.hookcount = globals.running.state.hookcount;
+		}
 	}
 	
 	public int type() {
