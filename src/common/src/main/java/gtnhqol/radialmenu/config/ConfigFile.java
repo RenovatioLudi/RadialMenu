@@ -67,6 +67,13 @@ public final class ConfigFile {
             return null;
         }
 
+        /** The "[range: ...]" or "[default: ...]" that follows the comment. */
+        public String note() {
+            String[] range = range();
+            return range == null ? "[default: " + defaultValue() + "]"
+                : "[range: " + range[0] + " ~ " + range[1] + ", default: " + defaultValue() + "]";
+        }
+
         /** The names an enum setting can take, or null. */
         public String[] choices() {
             if (!type().isEnum()) return null;
@@ -217,10 +224,7 @@ public final class ConfigFile {
         for (Category category : CATEGORIES) {
             lines.add(category.name + " {");
             for (Setting setting : category.settings) {
-                String[] range = setting.range();
-                String note = range == null ? "[default: " + setting.defaultValue() + "]"
-                    : "[range: " + range[0] + " ~ " + range[1] + ", default: " + setting.defaultValue() + "]";
-                lines.add("    # " + setting.comment.replace('\n', ' ') + " " + note);
+                lines.add("    # " + setting.comment.replace('\n', ' ') + " " + setting.note());
                 lines.add("    " + setting.letter() + ":" + setting.name + "=" + setting.get());
                 lines.add("");
             }

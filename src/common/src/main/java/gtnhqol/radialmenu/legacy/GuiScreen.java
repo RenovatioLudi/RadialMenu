@@ -119,7 +119,8 @@ public abstract class GuiScreen extends Screen {
         int y = mouseY - 12;
         int tall = 8;
         if (lines.size() > 1) tall += 2 + (lines.size() - 1) * 10;
-        if (x + widest > width) x -= 28 + widest;
+        // Flipped, it sits as far left of the cursor as it did right of it, as in GTNH.
+        if (x + widest > width) x -= 24 + widest;
         if (y + tall + 6 > height) y = height - tall - 6;
 
         Gfx.topLayer();
@@ -136,7 +137,8 @@ public abstract class GuiScreen extends Screen {
         Gui.drawRect(x - 3, y - 3, x + widest + 3, y - 2, from);
         Gui.drawRect(x - 3, y + tall + 2, x + widest + 3, y + tall + 3, to);
         for (int i = 0; i < lines.size(); i++) {
-            font.drawStringWithShadow(lines.get(i), x, y, -1);
+            // GTNH greys every line after the first; a color written into the line wins.
+            font.drawStringWithShadow(lines.get(i), x, y, i == 0 ? -1 : 0xFFAAAAAA);
             if (i == 0) y += 2;
             y += 10;
         }

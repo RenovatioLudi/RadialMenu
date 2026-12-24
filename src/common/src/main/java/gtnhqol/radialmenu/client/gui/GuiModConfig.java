@@ -124,6 +124,7 @@ public class GuiModConfig extends GuiScreen {
         buildRows();
         layout();
 
+        everywhere = false;
         FontRenderer font = fontRendererObj;
         String done = I18n.format("gui.done");
         String undo = " " + I18n.format("radialmenu.configgui.undoChanges");
@@ -299,15 +300,19 @@ public class GuiModConfig extends GuiScreen {
             row.reset.enabled = settingsOf(row).stream().anyMatch(each -> !isDefault(each));
             row.reset.drawButton(mc, hoverX, mouseY);
 
-            if (insideList(mouseY) && mouseY >= y && mouseY < y + ROW) {
+            if (insideList(mouseY)) {
                 String key = setting != null ? setting.name : row.opens.name;
-                if (setting != null && mouseX >= labelX && mouseX < controlX - 8) {
+                if (setting != null && mouseX >= 2 && mouseX <= controlX - 8 && mouseY >= y && mouseY <= y + ROW - 4) {
                     over = key;
                     tooltip = describe(setting);
-                } else if (mouseX >= scrollBarX - 44 && mouseX < scrollBarX - 26) {
+                } else if (setting == null && covers(row.value, mouseX, mouseY)) {
+                    over = key;
+                    tooltip = wrap(EnumChatFormatting.GREEN + row.value.displayString + "\n" + EnumChatFormatting.RED
+                        + I18n.format("radialmenu.configgui.noTooltip"));
+                } else if (covers(row.undo, mouseX, mouseY)) {
                     over = key + UNDO;
                     tooltip = List.of(I18n.format("radialmenu.configgui.undoChanges"));
-                } else if (mouseX >= scrollBarX - 22 && mouseX < scrollBarX - 4) {
+                } else if (covers(row.reset, mouseX, mouseY)) {
                     over = key + RESET;
                     tooltip = List.of(I18n.format("radialmenu.configgui.resetToDefault"));
                 }
@@ -332,16 +337,16 @@ public class GuiModConfig extends GuiScreen {
         super.drawScreen(mouseX, mouseY, partialTicks);
         applyGlobally.draw(everywhere);
 
-        if (tooltip == null && undoAll.mousePressed(mc, mouseX, mouseY)) {
+        // The bottom buttons explain themselves even while greyed out.
+        if (tooltip == null && covers(undoAll, mouseX, mouseY)) {
             over = "undoAll";
-            tooltip = fontRendererObj.listFormattedStringToWidth(I18n.format("radialmenu.configgui.tooltip.undoAll"), 300);
-        } else if (tooltip == null && resetAll.mousePressed(mc, mouseX, mouseY)) {
+            tooltip = wrap(I18n.format("radialmenu.configgui.tooltip.undoAll"));
+        } else if (tooltip == null && covers(resetAll, mouseX, mouseY)) {
             over = "resetAll";
-            tooltip = fontRendererObj.listFormattedStringToWidth(I18n.format("radialmenu.configgui.tooltip.resetAll"), 300);
-        } else if (tooltip == null && applyGlobally.mousePressed(mc, mouseX, mouseY)) {
+            tooltip = wrap(I18n.format("radialmenu.configgui.tooltip.resetAll"));
+        } else if (tooltip == null && covers(applyGlobally, mouseX, mouseY)) {
             over = "applyGlobally";
-            tooltip = fontRendererObj
-                .listFormattedStringToWidth(I18n.format("radialmenu.configgui.tooltip.applyGlobally"), 300);
+            tooltip = wrap(I18n.format("radialmenu.configgui.tooltip.applyGlobally"));
         }
         long now = System.currentTimeMillis();
         if (over == null || !over.equals(hovered)) {
@@ -352,13 +357,28 @@ public class GuiModConfig extends GuiScreen {
         }
     }
 
+    /** Whether a tooltip's area takes in the cursor: the button with its far edges, pressable or not. */
+    private static boolean covers(GuiButton button, int x, int y) {
+        return x >= button.xPosition && x <= button.xPosition + button.width && y >= button.yPosition
+            && y <= button.yPosition + button.height;
+    }
+
+    private List<String> wrap(String text) {
+        return fontRendererObj.listFormattedStringToWidth(text, 300);
+    }
+
+    /**
+     * As 1.7.10 words it: the comment with its note on the end, then the note again. The second one drops the range of
+     * a decimal number, which the original keeps as text.
+     */
     private List<String> describe(ConfigFile.Setting setting) {
-        List<String> lines = new ArrayList<>(fontRendererObj.listFormattedStringToWidth(
-            EnumChatFormatting.GREEN + setting.name + "\n" + EnumChatFormatting.YELLOW + setting.comment, 300));
-        String[] range = setting.range();
-        String note = range == null ? "[default: " + setting.defaultValue() + "]"
-            : "[range: " + range[0] + " ~ " + range[1] + ", default: " + setting.defaultValue() + "]";
-        lines.addAll(fontRendererObj.listFormattedStringToWidth(EnumChatFormatting.AQUA + note, 300));
+        String[] choices = setting.choices();
+        String note = choices == null ? " " + setting.note()
+            : "\nPossible values: [" + String.join(", ", choices) + "]\n " + setting.note();
+        List<String> lines = new ArrayList<>(
+            wrap(EnumChatFormatting.GREEN + setting.name + "\n" + EnumChatFormatting.YELLOW + setting.comment + note));
+        lines.addAll(wrap(EnumChatFormatting.AQUA
+            + (setting.type() == int.class ? setting.note() : "[default: " + setting.defaultValue() + "]")));
         return lines;
     }
 
