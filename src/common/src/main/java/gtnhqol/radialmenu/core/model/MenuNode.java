@@ -240,6 +240,49 @@ public class MenuNode {
     }
 
     /**
+     * Whether {@code moved} can go into {@code target} without being lost, once the unsaved changes to {@code origin}
+     * are made: it keeps the children in {@code kept}, and each of {@code moves} is an entry and its new menu. The
+     * target has to be still under {@code root} then, and not inside {@code moved}.
+     */
+    public static boolean canReceive(MenuNode root, MenuNode origin, List<MenuNode> kept, List<MenuNode[]> moves,
+        MenuNode moved, MenuNode target) {
+        MenuNode node = target;
+        while (node != root) {
+            if (node == null || node == moved) {
+                return false;
+            }
+            MenuNode parent = null;
+            for (MenuNode[] move : moves) {
+                if (move[0] == node) {
+                    parent = move[1];
+                }
+            }
+            if (parent == null) {
+                parent = root.parentOf(node);
+                if (parent == origin && kept.stream()
+                    .noneMatch(node::equals)) {
+                    return false;
+                }
+            }
+            node = parent;
+        }
+        return true;
+    }
+
+    private MenuNode parentOf(MenuNode node) {
+        for (MenuNode child : childrenOrEmpty()) {
+            if (child == node) {
+                return this;
+            }
+            MenuNode parent = child == null ? null : child.parentOf(node);
+            if (parent != null) {
+                return parent;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Grows the child list so every sector of a fixed-size wheel has a position, padding with nulls. Dynamic wheels
      * need no padding, since their sector count follows the list length.
      *

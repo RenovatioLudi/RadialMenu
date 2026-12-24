@@ -43,6 +43,9 @@ public final class KeyInjector {
 
     private static final Map<KeyMapping, Integer> WRITTEN = new IdentityHashMap<>();
 
+    /** The modifiers written for each held binding, which may no longer be the ones it has. */
+    private static final Map<KeyMapping, Modifiers> OWN = new IdentityHashMap<>();
+
     private KeyInjector() {}
 
     /**
@@ -123,7 +126,14 @@ public final class KeyInjector {
             }
             KeyBuffer.set(key.getValue(), true);
         }
-        ModifierKeys.hold(Platform.modifierOf.apply(binding));
+        Modifiers own = Platform.modifierOf.apply(binding);
+        Modifiers before = OWN.put(binding, own);
+        if (before != null) {
+            // Only what it no longer asks for: the rest stays down without a gap.
+            ModifierKeys.release(
+                Modifiers.of(before.shift && !own.shift, before.ctrl && !own.ctrl, before.alt && !own.alt));
+        }
+        ModifierKeys.hold(own);
     }
 
     /** Clears both fields, exactly as the game's own release does. */
@@ -140,8 +150,7 @@ public final class KeyInjector {
         if (written != null) {
             KeyBuffer.set(written, false);
         }
-        Modifiers own = Platform.modifierOf.apply(binding);
-        ModifierKeys.release(own);
+        ModifierKeys.release(OWN.remove(binding));
         returnKeyCode(binding);
     }
 

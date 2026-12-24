@@ -511,19 +511,20 @@ public class GuiMenuSettings extends UiScreen {
      * there is no question asked first.
      */
     private void remove(int index) {
-        MenuNode removed = workingChildren.get(index);
         workingChildren.set(index, null);
-        // An entry queued to move into a submenu that is itself being deleted would arrive nowhere.
-        dropMovesInto(removed);
-    }
-
-    private void dropMovesInto(MenuNode gone) {
-        if (gone == null || !gone.isCategory()) {
-            return;
-        }
-        for (int i = pendingMoves.size() - 1; i >= 0; i--) {
-            if (pendingMoves.get(i)[1] == gone) {
+        // An entry queued to move into a menu that is going with it comes back to the list instead of being lost.
+        for (int i = 0; i < pendingMoves.size(); i++) {
+            MenuNode[] move = pendingMoves.get(i);
+            if (!MenuNode.canReceive(ProfileManager.active().root, menu, workingChildren, pendingMoves, move[0],
+                move[1])) {
                 pendingMoves.remove(i);
+                int gap = workingChildren.indexOf(null);
+                if (gap < 0) {
+                    workingChildren.add(move[0]);
+                } else {
+                    workingChildren.set(gap, move[0]);
+                }
+                i = -1;
             }
         }
     }
@@ -540,7 +541,7 @@ public class GuiMenuSettings extends UiScreen {
         if (moved == null) {
             return;
         }
-        GuiStack.push(new GuiMenuPicker(menu, moved, pendingMoves, new GuiMenuPicker.Result() {
+        GuiStack.push(new GuiMenuPicker(menu, moved, workingChildren, pendingMoves, new GuiMenuPicker.Result() {
 
             @Override
             public void onMenuPicked(MenuNode target) {

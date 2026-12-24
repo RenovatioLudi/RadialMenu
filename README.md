@@ -33,8 +33,8 @@ The "Extra" tab in the editor has things the 1.7.10 mod does not do:
 - copy a line to the clipboard
 - open chat with a line typed for you to finish
 - open options, video, sound, control, key bind or statistics screens
-- use an item from anywhere in your inventory, then go back to what you were holding (it works as a right click, so
-  if the item does nothing, the one in your off hand is used)
+- use an item from anywhere in your inventory, then go back to what you were holding (it is a right click, so if the
+  item does nothing, what is in your off hand is right-clicked instead; food and drink there are not finished)
 - put on a saved set of armour and off-hand item
 
 For sneak, sprint or walk locks, use a keybinding entry in toggle mode.

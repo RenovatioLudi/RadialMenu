@@ -73,10 +73,15 @@ public class GuiMenuPicker extends UiScreen {
 
     private final List<int[]> rowPositions = new ArrayList<>();
 
+    /** The entries the menu being left still has, deletions and moves not yet saved taken out. */
+    private final List<MenuNode> kept;
+
     /** Moves already picked and not yet saved, which have their places spoken for. */
     private final List<MenuNode[]> pending;
 
-    public GuiMenuPicker(MenuNode origin, MenuNode moved, List<MenuNode[]> pending, Result result) {
+    public GuiMenuPicker(MenuNode origin, MenuNode moved, List<MenuNode> kept, List<MenuNode[]> pending,
+        Result result) {
+        this.kept = kept;
         this.pending = pending;
         this.origin = origin;
         this.moved = moved;
@@ -178,7 +183,8 @@ public class GuiMenuPicker extends UiScreen {
                 coming++;
             }
         }
-        return node.room() > coming;
+        return node.room() > coming
+            && MenuNode.canReceive(ProfileManager.active().root, origin, kept, pending, moved, node);
     }
 
     /** Whether anything in the list can actually be chosen - the menu being left does not count. */
