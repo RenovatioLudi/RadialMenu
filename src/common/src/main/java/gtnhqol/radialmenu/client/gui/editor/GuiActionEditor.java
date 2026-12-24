@@ -78,6 +78,7 @@ public abstract class GuiActionEditor extends UiScreen implements GuiKeyBindPick
 
     /** The selection the strip has already been scrolled to. */
     private String revealedType;
+    private int revealedStrip;
 
     private int tabVisible;
     private int tabCount;
@@ -212,12 +213,17 @@ public abstract class GuiActionEditor extends UiScreen implements GuiKeyBindPick
 
         int strip = available - 2 * (TAB_ARROW + TAB_GAP);
         tabScroll = Math.max(0, Math.min(tabScroll, types.size() - 1));
+        // Never further along than it takes to show the last tab.
+        while (tabScroll > 0 && tabScroll - 1 + fittingTabs(widths, tabScroll - 1, strip) >= types.size()) {
+            tabScroll--;
+        }
 
         // The selected tab is the one the player is looking at, so a newly selected one is scrolled into view. Only
         // then: doing it on every build would undo the arrows as soon as they moved past it.
         int selected = indexOfType(types, selectedType);
-        if (selected >= 0 && !selectedType.equals(revealedType)) {
+        if (selected >= 0 && (!selectedType.equals(revealedType) || strip != revealedStrip)) {
             revealedType = selectedType;
+            revealedStrip = strip;
             if (selected < tabScroll) {
                 tabScroll = selected;
             }
