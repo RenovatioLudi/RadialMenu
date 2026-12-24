@@ -76,6 +76,9 @@ public abstract class GuiActionEditor extends UiScreen implements GuiKeyBindPick
     /** First tab shown, when there are more than fit. Kept across rebuilds, so typing does not move the strip. */
     private int tabScroll;
 
+    /** The selection the strip has already been scrolled to. */
+    private String revealedType;
+
     private int tabVisible;
     private int tabCount;
 
@@ -210,10 +213,11 @@ public abstract class GuiActionEditor extends UiScreen implements GuiKeyBindPick
         int strip = available - 2 * (TAB_ARROW + TAB_GAP);
         tabScroll = Math.max(0, Math.min(tabScroll, types.size() - 1));
 
-        // The selected tab is the one the player is looking at; scrolling it out of sight would leave the row showing
-        // six types and no sign of which is in use.
+        // The selected tab is the one the player is looking at, so a newly selected one is scrolled into view. Only
+        // then: doing it on every build would undo the arrows as soon as they moved past it.
         int selected = indexOfType(types, selectedType);
-        if (selected >= 0) {
+        if (selected >= 0 && !selectedType.equals(revealedType)) {
+            revealedType = selectedType;
             if (selected < tabScroll) {
                 tabScroll = selected;
             }
