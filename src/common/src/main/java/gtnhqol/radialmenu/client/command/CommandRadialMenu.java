@@ -1,5 +1,15 @@
 package gtnhqol.radialmenu.client.command;
 
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+//#if >=26.4
+import java.util.concurrent.CompletableFuture;
+
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+
+import net.minecraft.commands.suggestions.SerializableCustomSuggestion;
+import net.minecraft.commands.suggestions.SuggestionContext;
+//#endif
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -38,7 +48,7 @@ public final class CommandRadialMenu {
             })
             .then(
                 RequiredArgumentBuilder.<S, String>argument("args", StringArgumentType.greedyString())
-                    .suggests((context, builder) -> suggest(builder).buildFuture())
+                    .suggests(CommandRadialMenu.<S>suggestions())
                     .executes(context -> {
                         run(StringArgumentType.getString(context, "args")
                             .trim()
@@ -46,6 +56,34 @@ public final class CommandRadialMenu {
                         return 1;
                     }));
     }
+
+    //#if >=26.4
+    /**
+     * 26.4 only takes suggestion providers of its own kind, and NeoForge drops the connection over any other. The type
+     * must not be {@code AskServer.TYPE}: NeoForge would then call this with its own command source, which the wrapper
+     * refuses. A client command is never sent over the network, so the type is not registered anywhere.
+     */
+    private static <S> SuggestionProvider<S> suggestions() {
+        SerializableCustomSuggestion suggestion = new SerializableCustomSuggestion() {
+
+            @Override
+            public CompletableFuture<Suggestions> generate(CommandContext<? extends SuggestionContext> context,
+                SuggestionsBuilder builder) {
+                return suggest(builder).buildFuture();
+            }
+
+            @Override
+            public SerializableCustomSuggestion.Type<? extends SerializableCustomSuggestion> type() {
+                return SerializableCustomSuggestion.singletonType(this);
+            }
+        };
+        return suggestion.<S>toBrigadier();
+    }
+    //#else
+    private static <S> SuggestionProvider<S> suggestions() {
+        return (context, builder) -> suggest(builder).buildFuture();
+    }
+    //#endif
 
     private static void run(String[] args) {
         if (args.length == 0) {

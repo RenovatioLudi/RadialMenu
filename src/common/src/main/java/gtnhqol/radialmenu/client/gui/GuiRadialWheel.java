@@ -1,5 +1,6 @@
 package gtnhqol.radialmenu.client.gui;
 
+import gtnhqol.radialmenu.legacy.Keyboard;
 import gtnhqol.radialmenu.legacy.Mc;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -786,9 +787,15 @@ public class GuiRadialWheel extends GuiScreen {
         hoveredSlot = ((hoveredSlot < 0 ? 0 : hoveredSlot) + step + slotCount) % slotCount;
     }
 
+    /** Nothing here is typed into, and an input method must not open over the movement keys. */
+    @Override
+    protected boolean takesText() {
+        return false;
+    }
+
     @Override
     protected void keyTyped(char typedChar, int keyCode) {
-        if (keyCode == 1) {
+        if (keyCode == Keyboard.KEY_ESCAPE) {
             // Escape is the way out of a screen, not a step back through it: whatever is unfolded or drilled into,
             // the player means the wheel. Right-click is what walks back one level.
             close();

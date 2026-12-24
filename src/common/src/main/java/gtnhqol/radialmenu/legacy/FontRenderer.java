@@ -54,13 +54,29 @@ public final class FontRenderer {
 
     public List<String> listFormattedStringToWidth(String text, int width) {
         List<String> lines = new ArrayList<>();
+        // As 1.7.10 does, a colour or style in force at the end of a line is written again at the start of the next.
+        String carried = "";
         for (FormattedText line : font().getSplitter().splitLines(text, Math.max(1, width), Style.EMPTY)) {
             //#if <=26.3
-            lines.add(line.getString());
+            String plain = carried + line.getString();
             //#else
-            lines.add(line.getString(Integer.MAX_VALUE));
+            String plain = carried + line.getString(Integer.MAX_VALUE);
             //#endif
+            lines.add(plain);
+            carried = formatAtEnd(plain);
         }
         return lines;
+    }
+
+    private static String formatAtEnd(String text) {
+        String format = "";
+        for (int i = 0; i + 1 < text.length(); i++) {
+            if (text.charAt(i) != '\u00a7') continue;
+            char code = Character.toLowerCase(text.charAt(++i));
+            if ("0123456789abcdef".indexOf(code) >= 0) format = "\u00a7" + code;
+            else if (code == 'r') format = "";
+            else if ("klmno".indexOf(code) >= 0) format += "\u00a7" + code;
+        }
+        return format;
     }
 }

@@ -59,6 +59,13 @@ public final class KeyInjector {
         }
     }
 
+    /** Takes the lent keys off for the time it takes to save the options, or puts them back on. */
+    public static void showLentKeys(boolean shown) {
+        for (KeyMapping binding : LENT) {
+            access(binding).radialmenu$setKey(shown ? Platform.keyboardKey(LENT_KEY_CODE) : InputConstants.UNKNOWN);
+        }
+    }
+
     private static KeyMappingAccessor access(KeyMapping binding) {
         return (KeyMappingAccessor) binding;
     }

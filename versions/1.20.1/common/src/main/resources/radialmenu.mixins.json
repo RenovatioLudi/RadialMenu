@@ -11,7 +11,8 @@
     "KeyboardHandlerMixin",
     "MinecraftInvoker",
     "MouseHandlerAccessor",
-    "MouseHandlerMixin"
+    "MouseHandlerMixin",
+    "OptionsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

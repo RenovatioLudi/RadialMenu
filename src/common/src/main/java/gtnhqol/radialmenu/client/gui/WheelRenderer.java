@@ -643,6 +643,8 @@ public final class WheelRenderer {
         List<String> lines = labelLines(menu, hoveredSlot);
         int top = centerY - lines.size() * font.FONT_HEIGHT / 2;
 
+        // Above the items, which newer versions draw with depth: a long word hangs over the ring and its icons.
+        Gfx.topLayer();
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             font.drawStringWithShadow(
@@ -651,6 +653,7 @@ public final class WheelRenderer {
                 top + i * font.FONT_HEIGHT,
                 0xFFFFFFFF);
         }
+        Gfx.pop();
     }
 
     /**

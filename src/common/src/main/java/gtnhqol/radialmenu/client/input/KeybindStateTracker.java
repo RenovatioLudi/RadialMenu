@@ -50,6 +50,11 @@ public final class KeybindStateTracker {
             return true;
         }
 
+        // Pressed again while still held: the earlier press's modifiers go with it, or they would never be let go.
+        Held before = HELD.get(binding);
+        if (before != null) {
+            ModifierKeys.release(before.modifiers);
+        }
         // Before the press, not after: a mod reading the modifier does it from inside the event posted below.
         ModifierKeys.hold(modifiers);
         KeyInjector.press(binding);

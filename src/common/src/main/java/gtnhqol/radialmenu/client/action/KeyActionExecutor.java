@@ -74,7 +74,10 @@ public class KeyActionExecutor implements IActionExecutor {
         // Held a little past the press it is there for, so the mod reading it has a tick either side.
         int sneakTicks = mode == KeybindStateTracker.Mode.HOLD ? Math.max(SNEAK_HOLD_TICKS, holdTicks)
             : SNEAK_HOLD_TICKS;
-        KeybindStateTracker.activate(sneak, KeybindStateTracker.Mode.HOLD, sneakTicks, Modifiers.NONE);
+        // Already held, by a toggle say: a short hold here would end it.
+        if (!KeybindStateTracker.isActive(sneak)) {
+            KeybindStateTracker.activate(sneak, KeybindStateTracker.Mode.HOLD, sneakTicks, Modifiers.NONE);
+        }
         SneakDiagnostics.log("sneak started", sneak);
 
         // The same action without the sneak flag, so the deferred run presses the binding and does not start again.

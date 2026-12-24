@@ -66,7 +66,7 @@ public final class ForgeEntry {
                 else RadialClient.afterEndHandlers();
             });
 
-            MinecraftForge.EVENT_BUS.addListener((ClientChatReceivedEvent e) -> {
+            MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientChatReceivedEvent e) -> {
                 if (!(e instanceof ClientChatReceivedEvent.System system && system.isOverlay())) {
                     ChatCapture.add(e.getMessage().getString());
                 }

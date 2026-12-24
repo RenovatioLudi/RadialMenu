@@ -51,9 +51,23 @@ public final class InputPassthrough {
         if (!isActive()) {
             return;
         }
-        KeyMapping.set(key, action != 0);
-        if (action == 1) {
-            KeyMapping.click(key);
+        // Left and right clicks are the wheel's own, as in the original, where the screen takes them first. A release
+        // still passes, for a button that was held when the wheel opened.
+        if (action != 0 && key.getType() == InputConstants.Type.MOUSE
+            && (key.getValue() == InputConstants.MOUSE_BUTTON_LEFT
+                || key.getValue() == InputConstants.MOUSE_BUTTON_RIGHT)) {
+            return;
+        }
+        // Forge and NeoForge only update in-game bindings while no screen is up, so for this one call there is none.
+        Screen wheel = Mc.screen();
+        Mc.swapScreen(null);
+        try {
+            KeyMapping.set(key, action != 0);
+            if (action == 1) {
+                KeyMapping.click(key);
+            }
+        } finally {
+            Mc.swapScreen(wheel);
         }
     }
 

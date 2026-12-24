@@ -39,6 +39,12 @@ public final class ActionExecutors {
         }
     }
 
+    /** Drops what is queued and what is waiting for later. */
+    public static void cancelAll() {
+        PENDING.clear();
+        DelayedActions.cancelAll();
+    }
+
     /**
      * Runs everything queued since the previous tick, then ages anything scheduled for later.
      *

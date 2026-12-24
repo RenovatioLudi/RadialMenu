@@ -72,7 +72,7 @@ public final class NeoForgeClient {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST,
                 (ClientTickEvent.Post e) -> RadialClient.afterEndHandlers());
 
-        NeoForge.EVENT_BUS.addListener((ClientChatReceivedEvent e) -> {
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientChatReceivedEvent e) -> {
             if (!(e instanceof ClientChatReceivedEvent.System system && system.isOverlay())) {
                 ChatCapture.add(e.getMessage().getString());
             }

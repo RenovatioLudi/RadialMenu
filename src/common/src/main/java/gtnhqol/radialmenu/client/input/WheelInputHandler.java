@@ -43,6 +43,8 @@ public class WheelInputHandler {
             }
             autoBindApplied = false;
             KeybindStateTracker.releaseAll();
+            // Lines and chain steps still waiting were meant for where they were started.
+            ActionExecutors.cancelAll();
             // A script waiting for a chat line it will never get now, on a server it is no longer talking to.
             if (ScriptHost.hasRunning()) {
                 ScriptHost.cancelAll("left the world");
