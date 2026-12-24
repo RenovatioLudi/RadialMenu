@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "A wheel of keybindings, commands, Lua scripts and submenus on one key. A port of GTNH Radial Menu by Navatusein. Not affiliated with the GTNH team.",
+  "authors": ["${mod_authors}"],
+  "license": "${mod_license}",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["gtnhqol.radialmenu.fabric.FabricClient"],
+    "modmenu": ["gtnhqol.radialmenu.fabric.ModMenuEntry"]
+  },
+  "mixins": [
+    { "config": "radialmenu.mixins.json", "environment": "client" },
+    { "config": "radialmenu.fabric.mixins.json", "environment": "client" }
+  ],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=${java_version}",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}

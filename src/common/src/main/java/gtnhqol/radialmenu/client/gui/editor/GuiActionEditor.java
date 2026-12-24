@@ -1,0 +1,859 @@
+package gtnhqol.radialmenu.client.gui.editor;
+
+import gtnhqol.radialmenu.legacy.Mc;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import gtnhqol.radialmenu.legacy.Gui;
+import gtnhqol.radialmenu.legacy.GuiButton;
+import gtnhqol.radialmenu.legacy.GuiTextField;
+import gtnhqol.radialmenu.legacy.I18n;
+
+import gtnhqol.radialmenu.legacy.Mouse;
+
+import gtnhqol.radialmenu.client.gui.GuiStack;
+import gtnhqol.radialmenu.client.gui.ui.Ui;
+import gtnhqol.radialmenu.client.gui.ui.UiCheckbox;
+import gtnhqol.radialmenu.client.gui.ui.UiColorButton;
+import gtnhqol.radialmenu.client.gui.ui.UiDragReorder;
+import gtnhqol.radialmenu.client.gui.ui.UiIconButton;
+import gtnhqol.radialmenu.client.gui.ui.UiScreen;
+import gtnhqol.radialmenu.client.gui.ui.UiTabButton;
+import gtnhqol.radialmenu.client.profile.ProfileManager;
+import gtnhqol.radialmenu.client.script.ScriptHost;
+import gtnhqol.radialmenu.config.ColorConfig;
+import gtnhqol.radialmenu.core.action.ActionField;
+import gtnhqol.radialmenu.core.action.ActionSpec;
+import gtnhqol.radialmenu.core.action.ActionSteps;
+import gtnhqol.radialmenu.core.action.ActionType;
+import gtnhqol.radialmenu.core.action.ActionTypes;
+import gtnhqol.radialmenu.core.model.StyleResolver;
+
+import gtnhqol.radialmenu.legacy.GuiSlider;
+
+/**
+ * The "what this does" half of an editor: the action-type tabs, the fields the chosen type declares, and - for a
+ * chain - the list of steps.
+ *
+ * <p>
+ * Shared because a step of a chain is edited with exactly the controls a slot is. Written twice they would drift, and
+ * every new action type would have to be taught to both; this way a type still costs a descriptor and an executor and
+ * no GUI code at all.
+ *
+ * <p>
+ * Subclasses own the frame around it: the slot editor puts an appearance section above and saves into a menu node,
+ * the step editor hands the result back to the chain it came from.
+ */
+public abstract class GuiActionEditor extends UiScreen implements GuiKeyBindPicker.Callback {
+
+    protected static final int ID_TAB_BASE = 10;
+    protected static final int ID_FIELD_BASE = 40;
+
+    /** The button that empties a colour, one per field row. */
+    private static final int ID_CLEAR_BASE = 200;
+
+    /** Step controls are numbered far apart, so a long chain cannot reach into the next range. */
+    private static final int ID_STEP_ADD = 300;
+    private static final int ID_STEP_EDIT_BASE = 1000;
+    private static final int ID_STEP_UP_BASE = 2000;
+    private static final int ID_STEP_DOWN_BASE = 3000;
+    private static final int ID_STEP_REMOVE_BASE = 4000;
+
+    private static final int ARROW = 18;
+
+    /** Space either side of a tab's label, between two tabs, and the width of a scroll arrow. */
+    private static final int TAB_PADDING = 6;
+    private static final int TAB_GAP = 2;
+    private static final int TAB_ARROW = 12;
+
+    private static final int ID_TAB_PREV = 8;
+    private static final int ID_TAB_NEXT = 9;
+
+    /** First tab shown, when there are more than fit. Kept across rebuilds, so typing does not move the strip. */
+    private int tabScroll;
+
+    private int tabVisible;
+    private int tabCount;
+
+    /** Where the strip was drawn, so the wheel can tell whether the cursor is over it. */
+    private int tabRowTop = -1;
+
+    /** The action being edited. */
+    protected ActionSpec spec;
+
+    /** Which type tab is selected. Always a registered type id. */
+    protected String selectedType;
+
+    /**
+     * What has already been built for each type.
+     *
+     * <p>
+     * Switching tabs used to discard the old spec outright, which is survivable for a keybinding and not for a chain
+     * of six steps. A tab now remembers what was on it, and only the selected one is kept on save.
+     */
+    private final Map<String, ActionSpec> specByType = new LinkedHashMap<>();
+
+    private final List<ActionField> editableFields = new ArrayList<>();
+    private final List<GuiTextField> fieldInputs = new ArrayList<>();
+
+    /** Parallel to the fields, like the text boxes: a slider holds its value in the widget rather than in the spec. */
+    private final List<GuiSlider> fieldSliders = new ArrayList<>();
+
+    /** Row tops recorded during the build, so drawing never replays the layout arithmetic and disagrees with it. */
+    private final List<Integer> fieldRowTops = new ArrayList<>();
+
+    private int stepsSectionTop = -1;
+    private int stepCount;
+
+    /** Top of the first step row. The rest follow at one {@link Ui#STEP} each, which is how they were laid out. */
+    private int stepRowTop;
+
+    private final UiDragReorder stepDrag = new UiDragReorder();
+
+    /** Which action types this editor offers. */
+    protected abstract List<ActionType> offeredTypes();
+
+    /** Sets the action to edit. Call from the subclass constructor, before the screen is shown. */
+    protected void setSpec(ActionSpec spec, String typeId) {
+        this.spec = spec;
+        this.selectedType = typeId;
+        specByType.put(typeId, spec);
+    }
+
+    // -- building ------------------------------------------------------------------------------------------------
+
+    /**
+     * Builds the tabs, the selected type's fields and, for a chain, its steps.
+     *
+     * @return the y below everything it added
+     */
+    protected int buildActionSection(int y, int left, int controlLeft, int controlWidth) {
+        editableFields.clear();
+        fieldInputs.clear();
+        fieldSliders.clear();
+        fieldRowTops.clear();
+        stepsSectionTop = -1;
+        stepCount = 0;
+
+        y = buildTabs(offeredTypes(), y, left);
+
+        ActionType selected = ActionTypes.get(selectedType);
+        if (selected == null) {
+            return y;
+        }
+
+        for (int i = 0; i < selected.fields.size(); i++) {
+            ActionField field = selected.fields.get(i);
+            // A field that has nothing to say about this action is not built at all, so it takes no row, no
+            // position in the parallel lists, and no space in the panel's height.
+            if (!FieldControls.isRelevant(field, spec)) {
+                continue;
+            }
+            ActionField next = i + 1 < selected.fields.size() ? selected.fields.get(i + 1) : null;
+            if (FieldControls.standsApart(field)) {
+                y += Ui.GAP;
+            }
+            addFieldControl(field, controlLeft, controlWidth, y);
+            y += FieldControls.stepAfter(field, next);
+            if (FieldControls.standsApart(field)) {
+                y += Ui.GAP;
+            }
+        }
+
+        if (selected.chain) {
+            y += Ui.GAP;
+            stepsSectionTop = y;
+            y += 14;
+            y = buildStepRows(y, left);
+        }
+        return y;
+    }
+
+    /**
+     * One row of tabs, each as wide as its own label, scrolled sideways when they no longer fit.
+     *
+     * <p>
+     * They used to be equal fractions of the width, which is fine for three types and wrong for six: "Command" and
+     * "Submenu" came out as "Comma..." and "Subme...", and a tab that cannot say what it is has lost the one thing a
+     * tab
+     * is for. More action types are coming, so the row scrolls rather than divides: tabs keep their labels whatever the
+     * count, and the strip stays one row tall instead of eating the height the fields need.
+     *
+     * <p>
+     * Only whole tabs are built, the same rule the scrolling lists follow. A tab cut off at the edge would still be a
+     * whole button to the hit test, so clicking the half that is not there would select a type the player cannot see.
+     */
+    private int buildTabs(List<ActionType> types, int y, int left) {
+        tabRowTop = y;
+        tabCount = types.size();
+
+        int[] widths = new int[types.size()];
+        int natural = 0;
+        for (int i = 0; i < types.size(); i++) {
+            widths[i] = this.fontRendererObj.getStringWidth(I18n.format(types.get(i).labelKey)) + TAB_PADDING * 2;
+            natural += widths[i] + (i > 0 ? TAB_GAP : 0);
+        }
+
+        int available = contentWidth();
+        if (natural <= available) {
+            // Everything fits: spread the slack so the row reads as one strip rather than a ragged edge.
+            tabScroll = 0;
+            tabVisible = types.size();
+            layoutTabs(types, widths, 0, types.size(), left, y, available - natural);
+            return y + UiTabButton.HEIGHT + Ui.GAP;
+        }
+
+        int strip = available - 2 * (TAB_ARROW + TAB_GAP);
+        tabScroll = Math.max(0, Math.min(tabScroll, types.size() - 1));
+
+        // The selected tab is the one the player is looking at; scrolling it out of sight would leave the row showing
+        // six types and no sign of which is in use.
+        int selected = indexOfType(types, selectedType);
+        if (selected >= 0) {
+            if (selected < tabScroll) {
+                tabScroll = selected;
+            }
+            while (selected >= tabScroll + fittingTabs(widths, tabScroll, strip) && tabScroll < types.size() - 1) {
+                tabScroll++;
+            }
+        }
+
+        tabVisible = fittingTabs(widths, tabScroll, strip);
+        int tabsLeft = left + TAB_ARROW + TAB_GAP;
+
+        addArrow(ID_TAB_PREV, left, y, "<", tabScroll > 0);
+        layoutTabs(types, widths, tabScroll, tabVisible, tabsLeft, y, 0);
+        addArrow(ID_TAB_NEXT, contentRight() - TAB_ARROW, y, ">", tabScroll + tabVisible < types.size());
+
+        return y + UiTabButton.HEIGHT + Ui.GAP;
+    }
+
+    private void layoutTabs(List<ActionType> types, int[] widths, int from, int count, int left, int y, int extra) {
+        int x = left;
+        for (int i = 0; i < count; i++) {
+            int index = from + i;
+            ActionType type = types.get(index);
+            int width = widths[index] + (count > 0 ? extra / count + (i < extra % count ? 1 : 0) : 0);
+            this.buttonList.add(
+                new UiTabButton(
+                    ID_TAB_BASE + index,
+                    x,
+                    y,
+                    width,
+                    I18n.format(type.labelKey),
+                    type.id.equals(selectedType)));
+            tooltip(ID_TAB_BASE + index, describe(type.labelKey + ".tip"));
+            x += width + TAB_GAP;
+        }
+    }
+
+    /** How many whole tabs fit in the strip, starting from one. At least one, or a long label would show nothing. */
+    private static int fittingTabs(int[] widths, int from, int strip) {
+        int count = 0;
+        int total = 0;
+        while (from + count < widths.length) {
+            int next = total + widths[from + count] + (count > 0 ? TAB_GAP : 0);
+            if (count > 0 && next > strip) {
+                break;
+            }
+            total = next;
+            count++;
+        }
+        return Math.max(1, count);
+    }
+
+    private void addArrow(int id, int x, int y, String label, boolean enabled) {
+        UiTabButton arrow = new UiTabButton(id, x, y, TAB_ARROW, label, false);
+        arrow.enabled = enabled;
+        this.buttonList.add(arrow);
+    }
+
+    private static int indexOfType(List<ActionType> types, String id) {
+        for (int i = 0; i < types.size(); i++) {
+            if (types.get(i).id.equals(id)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Moves the strip by one tab. Called by the arrows and by the wheel while the cursor is over the row. */
+    private void scrollTabs(int by) {
+        int next = Math.max(0, Math.min(tabScroll + by, Math.max(0, tabCount - 1)));
+        if (next != tabScroll) {
+            captureInputs();
+            tabScroll = next;
+            requestRebuild();
+        }
+    }
+
+    private int buildStepRows(int y, int left) {
+        List<ActionSpec> steps = spec.stepsOrEmpty();
+        stepCount = steps.size();
+
+        int removeLeft = contentRight() - ARROW;
+        int downLeft = removeLeft - ARROW - 2;
+        int upLeft = downLeft - ARROW - 2;
+        int rowWidth = upLeft - Ui.GAP - left;
+
+        stepRowTop = y;
+
+        for (int i = 0; i < steps.size(); i++) {
+            // The whole row opens the step. A chain is read as a list of things that happen, so the thing it says is
+            // also the thing you click.
+            String label = (i + 1) + ". " + ActionSummary.of(steps.get(i));
+            this.buttonList.add(
+                new GuiButton(
+                    ID_STEP_EDIT_BASE + i,
+                    left + UiDragReorder.GRIP + 2,
+                    y,
+                    rowWidth - UiDragReorder.GRIP - 2,
+                    Ui.ROW,
+                    Ui.fit(label, rowWidth - UiDragReorder.GRIP - 10)));
+            tooltip(ID_STEP_EDIT_BASE + i, describe("radialmenu.steps.edit.tip"));
+
+            GuiButton up = new UiIconButton(ID_STEP_UP_BASE + i, upLeft, y, ARROW, Ui.ROW, UiIconButton.Icon.UP);
+            GuiButton down = new UiIconButton(
+                ID_STEP_DOWN_BASE + i,
+                downLeft,
+                y,
+                ARROW,
+                Ui.ROW,
+                UiIconButton.Icon.DOWN);
+            up.enabled = i > 0;
+            down.enabled = i < steps.size() - 1;
+            this.buttonList.add(up);
+            this.buttonList.add(down);
+            this.buttonList
+                .add(new UiIconButton(ID_STEP_REMOVE_BASE + i, removeLeft, y, ARROW, Ui.ROW, UiIconButton.Icon.CROSS));
+
+            y += Ui.STEP;
+        }
+
+        this.buttonList
+            .add(new GuiButton(ID_STEP_ADD, left, y, contentWidth(), Ui.ROW, I18n.format("radialmenu.steps.add")));
+        tooltip(ID_STEP_ADD, describe("radialmenu.steps.add.tip"));
+        return y + Ui.STEP;
+    }
+
+    private void addFieldControl(ActionField field, int controlLeft, int controlWidth, int y) {
+        int index = editableFields.size();
+        editableFields.add(field);
+        fieldRowTops.add(Integer.valueOf(y));
+        tooltip(ID_FIELD_BASE + index, describe(field.tooltipKey()));
+
+        String current = spec.getString(field.key, field.defaultValue);
+        fieldSliders.add(null);
+
+        if (FieldControls.isButton(field)) {
+            int mainWidth = FieldControls.hasClear(field) ? controlWidth - Ui.GAP - FieldControls.CLEAR_WIDTH
+                : controlWidth;
+
+            boolean editable = field.kind != ActionField.Kind.COLOR || FieldControls.colorEnabled(field.key);
+
+            GuiButton main = field.kind == ActionField.Kind.COLOR
+                ? colorButton(ID_FIELD_BASE + index, field, controlLeft, y, mainWidth)
+                : new GuiButton(
+                    ID_FIELD_BASE + index,
+                    controlLeft,
+                    y,
+                    mainWidth,
+                    Ui.ROW,
+                    FieldControls.buttonLabel(field, current));
+            main.enabled = editable;
+            this.buttonList.add(main);
+            fieldInputs.add(null);
+
+            if (FieldControls.hasClear(field)) {
+                GuiButton clear = new UiIconButton(
+                    ID_CLEAR_BASE + index,
+                    controlLeft + mainWidth + Ui.GAP,
+                    y,
+                    FieldControls.CLEAR_WIDTH,
+                    Ui.ROW,
+                    UiIconButton.Icon.CROSS);
+                // Clearing stays available even when the picker is off. The colour is still stored and still inherited
+                // from the moment that part of the wheel is switched back on, so "drop this and go back to inheriting"
+                // is a decision the player can want to make now rather than after a trip through the config.
+                clear.enabled = current != null && !current.trim()
+                    .isEmpty();
+                this.buttonList.add(clear);
+                tooltip(ID_CLEAR_BASE + index, describe("radialmenu.profileColors.clear.tip"));
+            }
+            if (!editable) {
+                tooltip(ID_FIELD_BASE + index, FieldControls.colorOffTip(field.key));
+            }
+            return;
+        }
+
+        if (field.kind == ActionField.Kind.BOOLEAN) {
+            this.buttonList.add(
+                new UiCheckbox(
+                    ID_FIELD_BASE + index,
+                    controlLeft,
+                    y,
+                    controlWidth,
+                    I18n.format(field.labelKey),
+                    Boolean.parseBoolean(current)));
+            fieldInputs.add(null);
+            return;
+        }
+
+        if (field.hasRange()) {
+            GuiSlider slider = FieldControls
+                .slider(ID_FIELD_BASE + index, controlLeft, y, controlWidth, Ui.ROW, field, current);
+            this.buttonList.add(slider);
+            fieldSliders.set(index, slider);
+            fieldInputs.add(null);
+            return;
+        }
+
+        GuiTextField input = new GuiTextField(this.fontRendererObj, controlLeft + 1, y + 3, controlWidth - 2, 14);
+        input.setMaxStringLength(256);
+        input.setText(current == null ? "" : current);
+        fieldInputs.add(input);
+    }
+
+    // -- input ---------------------------------------------------------------------------------------------------
+
+    /**
+     * The wheel moves the tab strip while the cursor is over it, and the page otherwise.
+     *
+     * <p>
+     * Without this the only way through a long row of types is the arrows, and a row that scrolls but ignores the wheel
+     * reads as broken rather than as deliberate.
+     */
+    @Override
+    public void handleMouseInput() {
+        if (tabRowTop >= 0 && tabCount > tabVisible) {
+            int mouseY = this.height - Mouse.getEventY() * this.height / Mc.displayHeight() - 1;
+            if (mouseY >= tabRowTop && mouseY < tabRowTop + UiTabButton.HEIGHT) {
+                int wheel = Mouse.getEventDWheel();
+                if (wheel != 0) {
+                    scrollTabs(wheel > 0 ? -1 : 1);
+                    return;
+                }
+            }
+        }
+        super.handleMouseInput();
+    }
+
+    /** @return whether the button belonged to the action section */
+    protected boolean handleActionButton(GuiButton button) {
+        if (button.id >= ID_STEP_EDIT_BASE) {
+            return handleStepButton(button.id);
+        }
+        if (button.id == ID_STEP_ADD) {
+            captureInputs();
+            editStep(
+                spec.stepsOrEmpty()
+                    .size(),
+                null);
+            return true;
+        }
+
+        if (button.id == ID_TAB_PREV) {
+            scrollTabs(-1);
+            return true;
+        }
+        if (button.id == ID_TAB_NEXT) {
+            scrollTabs(1);
+            return true;
+        }
+
+        List<ActionType> types = offeredTypes();
+        int tabIndex = button.id - ID_TAB_BASE;
+        if (tabIndex >= 0 && tabIndex < types.size()) {
+            selectType(types.get(tabIndex).id);
+            return true;
+        }
+
+        int clearIndex = button.id - ID_CLEAR_BASE;
+        if (clearIndex >= 0 && clearIndex < editableFields.size()) {
+            captureInputs();
+            spec.set(editableFields.get(clearIndex).key, "");
+            requestRebuild();
+            return true;
+        }
+
+        int fieldIndex = button.id - ID_FIELD_BASE;
+        if (fieldIndex >= 0 && fieldIndex < editableFields.size()) {
+            onFieldButton(editableFields.get(fieldIndex), button);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean handleStepButton(int id) {
+        List<ActionSpec> steps = spec.stepsOrEmpty();
+
+        if (id >= ID_STEP_REMOVE_BASE) {
+            int index = id - ID_STEP_REMOVE_BASE;
+            if (index < steps.size()) {
+                captureInputs();
+                steps.remove(index);
+                requestRebuild();
+            }
+            return true;
+        }
+        if (id >= ID_STEP_DOWN_BASE) {
+            moveStep(id - ID_STEP_DOWN_BASE, 1);
+            return true;
+        }
+        if (id >= ID_STEP_UP_BASE) {
+            moveStep(id - ID_STEP_UP_BASE, -1);
+            return true;
+        }
+
+        int index = id - ID_STEP_EDIT_BASE;
+        if (index < steps.size()) {
+            captureInputs();
+            editStep(index, steps.get(index));
+        }
+        return true;
+    }
+
+    private void moveStep(int index, int direction) {
+        captureInputs();
+        if (ActionSteps.move(spec.stepsOrEmpty(), index, direction)) {
+            requestRebuild();
+        }
+    }
+
+    /** Opens the editor for one step. An index past the end appends, which is what makes "add" the same path. */
+    private void editStep(final int index, ActionSpec step) {
+        GuiStack.push(new GuiStepEditor(step, index + 1, new GuiStepEditor.Result() {
+
+            @Override
+            public void onStepEdited(ActionSpec edited) {
+                List<ActionSpec> steps = spec.stepsOrEmpty();
+                if (index < steps.size()) {
+                    steps.set(index, edited);
+                } else {
+                    steps.add(edited);
+                }
+                requestRebuild();
+            }
+        }));
+    }
+
+    private void selectType(String typeId) {
+        if (typeId.equals(selectedType)) {
+            return;
+        }
+        captureInputs();
+        specByType.put(selectedType, spec);
+        selectedType = typeId;
+        spec = specFor(typeId);
+        requestRebuild();
+    }
+
+    /** The spec a tab shows: what was built on it before, or a fresh one carrying the type's defaults. */
+    protected ActionSpec specFor(String typeId) {
+        ActionSpec remembered = specByType.get(typeId);
+        if (remembered != null) {
+            return remembered;
+        }
+        ActionSpec fresh = ActionTypes.get(typeId)
+            .newSpec();
+        FieldControls.applyClientDefaults(fresh);
+        return fresh;
+    }
+
+    /** A colour row: the value read live from the spec, beside a square of what it comes out as. */
+    private UiColorButton colorButton(int id, final ActionField field, int x, int y, int width) {
+        return new UiColorButton(id, x, y, width, new UiColorButton.Value() {
+
+            @Override
+            public String get() {
+                return spec.getString(field.key, "");
+            }
+        }, FieldControls.inheritedColor(field.key), I18n.format("radialmenu.editor.inherit"));
+    }
+
+    /** Where the accent picker opens: what this wheel is highlighted with now, which is the colour of its look. */
+    private String accentStart() {
+        return String.format(
+            "#%06X",
+            Integer.valueOf(
+                StyleResolver.resolve(ColorConfig.defaultColors(), ProfileManager.active().style, null).highlight
+                    & 0x00FFFFFF));
+    }
+
+    private void onFieldButton(final ActionField field, GuiButton button) {
+        final String key = field.key;
+        String current = spec.getString(key, field.defaultValue);
+
+        switch (field.kind) {
+            case KEYBIND_REF:
+                captureInputs();
+                GuiStack.push(new GuiKeyBindPicker(this));
+                return;
+            case MULTILINE_STRING:
+                captureInputs();
+                GuiStack.push(new GuiMultilineEditor(field.labelKey, current, new GuiMultilineEditor.Result() {
+
+                    @Override
+                    public void onLinesEdited(String text) {
+                        spec.set(key, text);
+                        requestRebuild();
+                    }
+                }));
+                return;
+            case CODE:
+                captureInputs();
+                GuiStack.push(
+                    new GuiScriptEditor(
+                        "radialmenu.script.title",
+                        current,
+                        ScriptHost.lastError(spec),
+                        new GuiScriptEditor.Result() {
+
+                            @Override
+                            public void onScriptEdited(String text) {
+                                spec.set(key, text);
+                                requestRebuild();
+                            }
+                        }));
+                return;
+            case COLOR:
+                captureInputs();
+                GuiStack.push(new GuiColorPicker(current, true, new GuiColorPicker.Result() {
+
+                    @Override
+                    public void onColorPicked(String hex) {
+                        spec.set(key, hex);
+                        requestRebuild();
+                    }
+                }));
+                return;
+            case ACCENT:
+                captureInputs();
+                // Nothing to open it on: an accent is not stored, so every pick starts from the wheel's own colour.
+                GuiStack.push(new GuiColorPicker(accentStart(), false, new GuiColorPicker.Result() {
+
+                    @Override
+                    public void onColorPicked(String hex) {
+                        FieldControls.applyAccent(spec, field, hex);
+                        requestRebuild();
+                    }
+                }));
+                return;
+            case BOOLEAN:
+                ((UiCheckbox) button).toggle();
+                spec.set(key, Boolean.toString(((UiCheckbox) button).checked));
+                return;
+            case ENUM:
+                // Read back and rebuilt rather than merely relabelled: changing an enum can take another field off
+                // the screen - a dynamic layout has no slot count - and a stale row would stay until something
+                // else happened to rebuild. Captured first, because rebuilding discards anything typed but not yet
+                // read back.
+                captureInputs();
+                spec.set(key, next(field.options, current));
+                requestRebuild();
+                return;
+            case PROFILE_REF:
+                spec.set(key, next(FieldControls.profileOptions(), current));
+                break;
+            default:
+                return;
+        }
+        button.displayString = FieldControls.buttonLabel(field, spec.getString(key, ""));
+    }
+
+    @Override
+    public void onKeyBindPicked(String description, String category) {
+        spec.set(ActionTypes.PARAM_BINDING, description);
+        spec.set(ActionTypes.PARAM_CATEGORY, category == null ? "" : category);
+        requestRebuild();
+    }
+
+    /** Copies what is typed into the spec. Subclasses capture their own fields too, then call this. */
+    protected void captureInputs() {
+        for (int i = 0; i < editableFields.size() && i < fieldInputs.size(); i++) {
+            GuiTextField input = fieldInputs.get(i);
+            if (input != null) {
+                spec.set(editableFields.get(i).key, input.getText());
+            }
+            // A slider keeps its value in the widget, so it is read here with everything else rather than written
+            // on every drag.
+            GuiSlider slider = fieldSliders.get(i);
+            if (slider != null) {
+                spec.set(editableFields.get(i).key, Integer.toString(slider.getValueInt()));
+            }
+        }
+    }
+
+    @Override
+    protected void beforeScroll() {
+        captureInputs();
+    }
+
+    // -- drawing -------------------------------------------------------------------------------------------------
+
+    /** Draws the labels beside the generated controls, and the chain's heading. */
+    protected void drawActionSection() {
+        int left = contentLeft();
+
+        for (int i = 0; i < editableFields.size() && i < fieldRowTops.size(); i++) {
+            ActionField field = editableFields.get(i);
+            int y = fieldRowTops.get(i)
+                .intValue();
+            if (field.kind != ActionField.Kind.BOOLEAN && isVisibleRow(y)) {
+                Ui.rowLabel(Ui.fit(I18n.format(field.labelKey), Ui.LABEL_WIDTH), left, y);
+            }
+        }
+
+        for (GuiTextField input : fieldInputs) {
+            if (input != null && isVisibleRow(input.yPosition - 3)) {
+                input.drawTextBox();
+            }
+        }
+
+        if (stepsSectionTop < 0) {
+            return;
+        }
+        if (isVisibleRow(stepsSectionTop)) {
+            Ui.sectionHeader(I18n.format("radialmenu.steps.section"), left, stepsSectionTop, contentRight());
+        }
+        if (stepCount == 0 && isVisibleRow(stepsSectionTop + 14)) {
+            this.fontRendererObj
+                .drawString(I18n.format("radialmenu.steps.empty"), left, stepsSectionTop + 18, Ui.TEXT_MUTED);
+        }
+
+        for (int i = 0; i < stepCount; i++) {
+            int top = stepRows().top(i);
+            if (!isVisibleRow(top)) {
+                continue;
+            }
+            if (stepDrag.isDragging() && stepDrag.grabbedRow() == i) {
+                Gui.drawRect(left, top, contentRight(), top + Ui.ROW, Ui.ROW_SELECTED);
+            }
+            UiDragReorder.drawGrip(left, top, Ui.ROW, stepDrag.isDragging() && stepDrag.grabbedRow() == i);
+        }
+        stepDrag.drawInsertion(stepRows(), left, contentRight());
+        scrollTowardsDrag();
+    }
+
+    /** Where the step rows are, for the drag gesture. One pitch, so the arithmetic is the layout's own. */
+    private UiDragReorder.Rows stepRows() {
+        return new UiDragReorder.Rows() {
+
+            @Override
+            public int count() {
+                return stepCount;
+            }
+
+            @Override
+            public int top(int row) {
+                return stepRowTop + row * Ui.STEP;
+            }
+
+            @Override
+            public int height() {
+                return Ui.ROW;
+            }
+        };
+    }
+
+    /** Scrolls while a step is held past the edge of the panel, so a long chain can be reordered end to end. */
+    private void scrollTowardsDrag() {
+        if (!stepDrag.isDragging()) {
+            return;
+        }
+        int overshoot = stepDrag.overshoot(stepRows());
+        if (overshoot == 0) {
+            return;
+        }
+        int next = Math.max(0, Math.min(maxScroll(), scrollOffset + Math.max(-6, Math.min(6, overshoot))));
+        if (next != scrollOffset) {
+            beforeScroll();
+            scrollOffset = next;
+            requestRebuild();
+        }
+    }
+
+    /**
+     * Moves a step to where it was dropped, a place at a time.
+     *
+     * <p>
+     * Through {@link ActionSteps#move} rather than by cutting and inserting, so a drag is exactly what pressing the
+     * arrow that many times would do - and there is one definition of what moving a step means.
+     */
+    private void dropStep(int from, int to) {
+        List<ActionSpec> steps = spec.stepsOrEmpty();
+        if (from < 0 || to < 0 || from == to || from >= steps.size() || to >= steps.size()) {
+            return;
+        }
+        int direction = to > from ? 1 : -1;
+        for (int at = from; at != to; at += direction) {
+            if (!ActionSteps.move(steps, at, direction)) {
+                break;
+            }
+        }
+    }
+
+    /** @return the translated text, or null when the key has no string - so a missing tooltip shows nothing */
+    protected static String describe(String key) {
+        String translated = I18n.format(key);
+        return translated.equals(key) ? null : translated;
+    }
+
+    private static String next(List<String> options, String current) {
+        if (options.isEmpty()) {
+            return current == null ? "" : current;
+        }
+        int index = options.indexOf(current);
+        return options.get((index + 1) % options.size());
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int button) {
+        // Before super: a press on a grip must not reach the row button underneath, which opens the step.
+        if (button == 0 && isInsideViewport(mouseY) && stepDrag.press(mouseX, mouseY, contentLeft(), stepRows())) {
+            return;
+        }
+        super.mouseClicked(mouseX, mouseY, button);
+        // A field clipped at the panel edge still answers to clicks on the part that was cut away.
+        if (!isShowing() || !isInsideViewport(mouseY)) {
+            return;
+        }
+        for (GuiTextField input : fieldInputs) {
+            if (input != null) {
+                input.mouseClicked(mouseX, mouseY, button);
+            }
+        }
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int mouseButton, long timeSinceClick) {
+        stepDrag.moveTo(mouseY);
+        super.mouseClickMove(mouseX, mouseY, mouseButton, timeSinceClick);
+    }
+
+    @Override
+    protected void mouseMovedOrUp(int mouseX, int mouseY, int which) {
+        if (which == 0) {
+            int from = stepDrag.grabbedRow();
+            int to = stepDrag.release(stepRows());
+            if (to >= 0 && to != from) {
+                captureInputs();
+                dropStep(from, to);
+                requestRebuild();
+            }
+        }
+        super.mouseMovedOrUp(mouseX, mouseY, which);
+    }
+
+    @Override
+    protected boolean handleKey(char typedChar, int keyCode) {
+        for (GuiTextField input : fieldInputs) {
+            if (input != null && input.textboxKeyTyped(typedChar, keyCode)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "gtnhqol.radialmenu.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CrosshairMixin",
+    "InputConstantsMixin",
+    "KeyMappingAccessor",
+    "KeyPassthroughMixin",
+    "KeyboardHandlerMixin",
+    "MinecraftInvoker",
+    "MouseHandlerAccessor",
+    "MouseHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
