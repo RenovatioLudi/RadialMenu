@@ -1,5 +1,7 @@
 package gtnhqol.radialmenu.client.gui.editor;
 
+import gtnhqol.radialmenu.client.extra.GearSwap;
+import gtnhqol.radialmenu.core.model.IconSpec;
 import gtnhqol.radialmenu.legacy.Mc;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -657,6 +659,22 @@ public abstract class GuiActionEditor extends UiScreen implements GuiKeyBindPick
             case PROFILE_REF:
                 spec.set(key, next(FieldControls.profileOptions(), current));
                 break;
+            case ITEM_REF:
+                captureInputs();
+                GuiStack.push(GuiIconPicker.itemsOnly(new GuiIconPicker.Callback() {
+
+                    @Override
+                    public void onIconPicked(IconSpec icon) {
+                        spec.set(key, icon.id);
+                        requestRebuild();
+                    }
+                }));
+                return;
+            case GEAR:
+                captureInputs();
+                spec.set(key, GearSwap.saveWorn());
+                requestRebuild();
+                return;
             default:
                 return;
         }

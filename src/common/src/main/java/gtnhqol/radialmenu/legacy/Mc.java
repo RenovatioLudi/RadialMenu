@@ -93,6 +93,17 @@ public final class Mc {
         //#endif
     }
 
+    /** A passing line above the hotbar. */
+    public static void overlay(Component line) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        //#if <=1.21.1
+        mc.player.displayClientMessage(line, true);
+        //#else
+        mc.player.sendOverlayMessage(line);
+        //#endif
+    }
+
     public static void chat(String line) {
         chat(Component.literal(line));
     }

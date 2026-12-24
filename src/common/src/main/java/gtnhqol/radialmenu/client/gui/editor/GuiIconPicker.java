@@ -149,8 +149,17 @@ public class GuiIconPicker extends UiScreen {
     private int columns;
     private int scrollRow;
 
+    /** Only the item list is offered: for choosing an item rather than a picture. */
+    private boolean itemsOnly;
+
     public GuiIconPicker(Callback callback) {
         this(callback, null);
+    }
+
+    static GuiIconPicker itemsOnly(Callback callback) {
+        GuiIconPicker picker = new GuiIconPicker(callback);
+        picker.itemsOnly = true;
+        return picker;
     }
 
     /** @param currentColor tint of the icon being replaced, so re-picking does not silently reset it to white */
@@ -164,7 +173,7 @@ public class GuiIconPicker extends UiScreen {
 
     @Override
     protected String titleKey() {
-        return "radialmenu.editor.pickIcon";
+        return itemsOnly ? "radialmenu.editor.pickItem" : "radialmenu.editor.pickIcon";
     }
 
     @Override
@@ -193,7 +202,7 @@ public class GuiIconPicker extends UiScreen {
         String handLabel = I18n.format("radialmenu.icons.hand");
         int handWidth = this.fontRendererObj.getStringWidth(handLabel) + Ui.PAD * 2;
         int handLeft = refreshLeft - Ui.GAP - handWidth;
-        int colorLeft = handLeft - Ui.GAP - COLOR_WIDTH;
+        int colorLeft = itemsOnly ? handLeft : handLeft - Ui.GAP - COLOR_WIDTH;
         int searchWidth = colorLeft - Ui.GAP - left;
 
         searchField = new GuiTextField(this.fontRendererObj, left + 1, y + 3, searchWidth - 2, 14);
@@ -207,8 +216,10 @@ public class GuiIconPicker extends UiScreen {
         GuiButton colorButton = new GuiButton(ID_COLOR, colorLeft, y, COLOR_WIDTH, Ui.ROW, "");
         // Only sprites and untinted-by-choice PNGs take a colour; an item or an effect carries its own.
         colorButton.enabled = tab == Tab.SPRITES || (tab == Tab.FILES && !originalColors);
-        this.buttonList.add(colorButton);
-        tooltip(ID_COLOR, I18n.format("radialmenu.icons.color.tip"));
+        if (!itemsOnly) {
+            this.buttonList.add(colorButton);
+            tooltip(ID_COLOR, I18n.format("radialmenu.icons.color.tip"));
+        }
         GuiButton handButton = new GuiButton(ID_HAND, handLeft, y, handWidth, Ui.ROW, handLabel);
         IconSpec held = heldItem();
         handButton.enabled = held != null;
@@ -222,8 +233,8 @@ public class GuiIconPicker extends UiScreen {
 
         y += Ui.STEP;
 
-        Tab[] tabs = Tab.values();
-        int tabWidth = (contentWidth() - (tabs.length - 1) * 2) / tabs.length;
+        Tab[] tabs = itemsOnly ? new Tab[0] : Tab.values();
+        int tabWidth = (contentWidth() - (tabs.length - 1) * 2) / Math.max(1, tabs.length);
         for (int i = 0; i < tabs.length; i++) {
             this.buttonList.add(
                 new UiTabButton(
@@ -237,7 +248,7 @@ public class GuiIconPicker extends UiScreen {
                     tabs[i] == tab));
         }
 
-        int afterTabs = y + UiTabButton.HEIGHT;
+        int afterTabs = itemsOnly ? y : y + UiTabButton.HEIGHT;
 
         if (tab == Tab.FILES) {
             this.buttonList.add(

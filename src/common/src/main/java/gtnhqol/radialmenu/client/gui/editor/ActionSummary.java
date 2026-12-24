@@ -5,6 +5,7 @@ import gtnhqol.radialmenu.legacy.I18n;
 import gtnhqol.radialmenu.core.action.ActionSpec;
 import gtnhqol.radialmenu.core.action.ActionType;
 import gtnhqol.radialmenu.core.action.ActionTypes;
+import gtnhqol.radialmenu.core.action.ExtraActions;
 import gtnhqol.radialmenu.core.action.Placeholders;
 
 /**
@@ -48,6 +49,10 @@ final class ActionSummary {
         }
         if (ActionTypes.SEQUENCE.equals(spec.type)) {
             return I18n.format("radialmenu.steps.count", Integer.valueOf(spec.steps == null ? 0 : spec.steps.size()));
+        }
+        if (ExtraActions.EXTRA.equals(spec.type)) {
+            String kind = spec.getString(ExtraActions.PARAM_KIND, ExtraActions.CLIPBOARD);
+            return I18n.format("radialmenu.action.extra.kind." + kind);
         }
         return "";
     }

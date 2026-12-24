@@ -45,7 +45,10 @@ public class UiTabButton extends GuiButton {
             drawRect(left + 1, bottom - 1, right - 1, bottom, fill);
         }
 
-        String text = Ui.fit(this.displayString, this.width - 8);
+        // Fitted only when it does not fit at all: the scroll arrows are narrower than the margin a label keeps, and
+        // the original showed "..." on them.
+        String text = FontRenderer.INSTANCE.getStringWidth(this.displayString) <= this.width ? this.displayString
+            : Ui.fit(this.displayString, this.width - 8);
         FontRenderer.INSTANCE.drawString(
             text,
             left + (this.width - FontRenderer.INSTANCE.getStringWidth(text)) / 2,

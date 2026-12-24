@@ -15,7 +15,10 @@ import gtnhqol.radialmenu.client.input.WheelInputHandler;
 import gtnhqol.radialmenu.client.profile.ProfileManager;
 import gtnhqol.radialmenu.client.profile.ProfileStorage;
 import gtnhqol.radialmenu.config.ConfigFile;
+import gtnhqol.radialmenu.client.action.ExtraActionExecutor;
+import gtnhqol.radialmenu.client.extra.ItemUse;
 import gtnhqol.radialmenu.core.action.ActionTypes;
+import gtnhqol.radialmenu.core.action.ExtraActions;
 
 /** What every loader's entry point does, in the order the original did it. */
 public final class RadialClient {
@@ -32,6 +35,7 @@ public final class RadialClient {
         ProfileStorage.init(gameDirectory.toFile());
 
         ActionTypes.registerDefaults();
+        ExtraActions.register();
         ActionExecutors.register(new KeyActionExecutor());
         ActionExecutors.register(new ProfileSwitchExecutor());
         ActionExecutors.register(new CommandActionExecutor());
@@ -40,6 +44,7 @@ public final class RadialClient {
         // Registered like any other executor, though no profile ever names it: a script's menu entries carry one, and
         // they go through the same queue as everything else.
         ActionExecutors.register(new ScriptResumeExecutor());
+        ActionExecutors.register(new ExtraActionExecutor());
     }
 
     /** Once the game is up. */
@@ -57,6 +62,7 @@ public final class RadialClient {
     public static void afterStartHandlers() {
         WheelInputHandler.endTickPhase(true);
         WHEEL.onClientTick();
+        ItemUse.onClientTick();
         InputPassthrough.onClientTick();
     }
 

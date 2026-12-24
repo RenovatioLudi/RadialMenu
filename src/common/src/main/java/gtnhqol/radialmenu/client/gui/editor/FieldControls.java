@@ -13,9 +13,12 @@ import gtnhqol.radialmenu.config.ColorConfig;
 import gtnhqol.radialmenu.config.WheelConfig;
 import gtnhqol.radialmenu.core.Colors;
 import gtnhqol.radialmenu.core.action.ActionField;
+import gtnhqol.radialmenu.client.icon.GameItems;
 import gtnhqol.radialmenu.core.action.ActionSpec;
 import gtnhqol.radialmenu.core.action.ActionType;
 import gtnhqol.radialmenu.core.action.ActionTypes;
+import gtnhqol.radialmenu.core.action.ExtraActions;
+import gtnhqol.radialmenu.core.action.GearSet;
 import gtnhqol.radialmenu.core.action.Placeholders;
 import gtnhqol.radialmenu.core.model.StyleResolver;
 import gtnhqol.radialmenu.core.model.WheelColors;
@@ -62,6 +65,9 @@ final class FieldControls {
      * they chose, not the default.
      */
     static boolean isRelevant(ActionField field, ActionSpec spec) {
+        if (!ExtraActions.isRelevant(spec, field)) {
+            return false;
+        }
         if (!ActionTypes.PARAM_SLOT_COUNT.equals(field.key) || spec == null) {
             return true;
         }
@@ -89,6 +95,8 @@ final class FieldControls {
             case PROFILE_REF:
             case COLOR:
             case ACCENT:
+            case ITEM_REF:
+            case GEAR:
                 return true;
             default:
                 return false;
@@ -171,6 +179,16 @@ final class FieldControls {
                 return I18n.format("radialmenu.editor.pickAccent");
             case ENUM:
                 return localizedValue(field, current);
+            case ITEM_REF:
+                if (isBlank(current)) {
+                    return I18n.format("radialmenu.editor.pickItem");
+                } else {
+                    String name = GameItems.label(GameItems.stack(current, 0));
+                    return name.isEmpty() || GameItems.stack(current, 0).isEmpty() ? current : name;
+                }
+            case GEAR:
+                return isBlank(current) ? I18n.format("radialmenu.editor.saveGear")
+                    : I18n.format("radialmenu.editor.savedGear", Integer.valueOf(GearSet.count(current)));
             default:
                 return current == null ? "" : current;
         }

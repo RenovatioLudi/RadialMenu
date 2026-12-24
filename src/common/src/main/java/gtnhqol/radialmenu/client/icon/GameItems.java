@@ -115,6 +115,25 @@ public final class GameItems {
         //#endif
     }
 
+    /** What else tells two stacks of one kind apart when putting a set on: name, enchantments, armour trim. */
+    public static String detailOf(ItemStack stack) {
+        //#if <=1.20.1
+        CompoundTag tag = stack.getTag();
+        if (tag == null) return "";
+        CompoundTag kept = new CompoundTag();
+        for (String key : new String[] { "display", "Enchantments", "Trim" }) {
+            if (tag.contains(key)) kept.put(key, tag.get(key).copy());
+        }
+        return kept.isEmpty() ? "" : kept.toString();
+        //#else
+        List<String> parts = new ArrayList<>();
+        addComponent(parts, stack, DataComponents.CUSTOM_NAME);
+        addComponent(parts, stack, DataComponents.ENCHANTMENTS);
+        addComponent(parts, stack, DataComponents.TRIM);
+        return String.join(",", parts);
+        //#endif
+    }
+
     //#if <=1.20.1
     //#elif <=1.21.1
     private static final DataComponentType<?> VARIANT = DataComponents.ENTITY_DATA;

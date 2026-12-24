@@ -44,7 +44,11 @@ public class ActionField {
          * wheel is, and what keeps the accent out of the saved file: it is a way of choosing colours, not one of
          * them.
          */
-        ACCENT
+        ACCENT,
+        /** An item picked from the item list, stored by id. */
+        ITEM_REF,
+        /** The gear being worn, saved by pressing the button. See {@link GearSet}. */
+        GEAR
     }
 
     public final String key;
@@ -163,6 +167,14 @@ public class ActionField {
 
     public static ActionField profileRef(String key, String labelKey) {
         return new ActionField(key, labelKey, Kind.PROFILE_REF, "", null, false, 0, 0);
+    }
+
+    public static ActionField item(String key, String labelKey) {
+        return new ActionField(key, labelKey, Kind.ITEM_REF, "", null, false, 0, 0);
+    }
+
+    public static ActionField gear(String key, String labelKey) {
+        return new ActionField(key, labelKey, Kind.GEAR, "", null, false, 0, 0);
     }
 
     public static ActionField color(String key, String labelKey) {
