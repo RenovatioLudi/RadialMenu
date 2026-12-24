@@ -20,6 +20,7 @@ import gtnhqol.radialmenu.legacy.I18n;
 import gtnhqol.radialmenu.legacy.Keyboard;
 import gtnhqol.radialmenu.legacy.Mc;
 import gtnhqol.radialmenu.legacy.Mouse;
+import gtnhqol.radialmenu.legacy.ResourceLocation;
 
 /**
  * The settings screen, laid out as the one Forge 1.7.10 built for the original: a button per category, then a list of
@@ -31,6 +32,8 @@ public class GuiModConfig extends GuiScreen {
     private static final String RESET = "\u2604";
     private static final int ROW = 20;
     private static final long TOOLTIP_DELAY_MS = 800L;
+    /** The tile 1.7.10 covers its option screens with, 32 gui pixels to a tile. */
+    private static final ResourceLocation DIRT = new ResourceLocation("textures/block/dirt.png");
 
     private static final int DONE = 0;
     private static final int RESET_ALL = 1;
@@ -147,6 +150,8 @@ public class GuiModConfig extends GuiScreen {
                 Row row = new Row();
                 row.opens = each;
                 row.value = new GuiButtonExt(10, 0, 0, 300, 18, I18n.format(each.langKey));
+                row.undo = new GuiButtonExt(11, 0, 0, 18, 18, UNDO);
+                row.reset = new GuiButtonExt(12, 0, 0, 18, 18, RESET);
                 rows.add(row);
             }
             return;
@@ -219,8 +224,24 @@ public class GuiModConfig extends GuiScreen {
         return Math.max(0, rows.size() * ROW - (bottom() - top() - 4));
     }
 
+    /** A list too short to scroll sits in the middle of the space, as 1.7.10's does. */
+    private int centring() {
+        return Math.max(0, (bottom() - top() - 4 - rows.size() * ROW) / 2);
+    }
+
     private int rowY(int index) {
-        return top() + 4 + index * ROW - scroll;
+        return top() + 4 + index * ROW - scroll + centring();
+    }
+
+    /** What a row's undo and reset act on: its setting, or everything in the category it opens. */
+    private static List<ConfigFile.Setting> settingsOf(Row row) {
+        return row.setting != null ? List.of(row.setting) : row.opens.settings;
+    }
+
+    /** A strip of the screen in the dirt texture; {@code offset} is how far it has scrolled. */
+    private void dirt(int from, int to, int offset, int shade) {
+        Gfx.texture(DIRT, 0, from, width, to - from, 0, (from + offset) / 32.0F, width / 32.0F,
+            (to + offset) / 32.0F, shade);
     }
 
     private boolean insideList(int mouseY) {
@@ -236,8 +257,7 @@ public class GuiModConfig extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        drawDefaultBackground();
-        Gui.drawRect(0, top(), width, bottom(), 0x66000000);
+        dirt(top(), bottom(), scroll - centring(), 0xFF202020);
 
         List<String> tooltip = null;
         String over = null;
@@ -246,51 +266,56 @@ public class GuiModConfig extends GuiScreen {
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
             int y = rowY(i);
-            if (row.opens != null) {
+            ConfigFile.Setting setting = row.setting;
+            if (setting == null) {
                 row.value.xPosition = width / 2 - 150;
                 row.value.yPosition = y;
                 row.value.drawButton(mc, hoverX, mouseY);
-                continue;
-            }
-            ConfigFile.Setting setting = row.setting;
-            boolean changed = changed(setting);
-            boolean valid = setting.accepts(value(setting));
-            String style = !valid ? EnumChatFormatting.RED : changed ? EnumChatFormatting.WHITE : EnumChatFormatting.GRAY;
-            fontRendererObj.drawString(style + (changed ? EnumChatFormatting.ITALIC : "") + setting.name, labelX,
-                y + ROW / 2 - fontRendererObj.FONT_HEIGHT / 2, 0xFFFFFFFF);
-            if (row.value != null) {
-                String value = value(setting);
-                row.value.displayString = setting.type() == boolean.class ? I18n.format(value) : value;
-                row.value.labelColor = setting.type() != boolean.class ? 0 : value.equals("true") ? 0x00AA00 : 0xAA0000;
-                row.value.yPosition = y;
-                row.value.drawButton(mc, hoverX, mouseY);
             } else {
-                row.text.yPosition = y + 1;
-                row.text.drawTextBox();
+                boolean changed = changed(setting);
+                boolean valid = setting.accepts(value(setting));
+                String style = !valid ? EnumChatFormatting.RED
+                    : changed ? EnumChatFormatting.WHITE : EnumChatFormatting.GRAY;
+                fontRendererObj.drawString(style + (changed ? EnumChatFormatting.ITALIC : "") + setting.name, labelX,
+                    y + (ROW - 4) / 2 - fontRendererObj.FONT_HEIGHT / 2, 0xFFFFFFFF);
+                if (row.value != null) {
+                    String value = value(setting);
+                    row.value.displayString = setting.type() == boolean.class ? I18n.format(value) : value;
+                    row.value.labelColor = setting.type() != boolean.class ? 0
+                        : value.equals("true") ? 0x00AA00 : 0xAA0000;
+                    row.value.yPosition = y;
+                    row.value.drawButton(mc, hoverX, mouseY);
+                } else {
+                    row.text.yPosition = y + 1;
+                    row.text.drawTextBox();
+                }
             }
             row.undo.xPosition = scrollBarX - 44;
             row.undo.yPosition = y;
-            row.undo.enabled = changed;
+            row.undo.enabled = settingsOf(row).stream().anyMatch(this::changed);
             row.undo.drawButton(mc, hoverX, mouseY);
             row.reset.xPosition = scrollBarX - 22;
             row.reset.yPosition = y;
-            row.reset.enabled = !isDefault(setting);
+            row.reset.enabled = settingsOf(row).stream().anyMatch(each -> !isDefault(each));
             row.reset.drawButton(mc, hoverX, mouseY);
 
             if (insideList(mouseY) && mouseY >= y && mouseY < y + ROW) {
-                if (mouseX >= labelX && mouseX < controlX - 8) {
-                    over = setting.name;
+                String key = setting != null ? setting.name : row.opens.name;
+                if (setting != null && mouseX >= labelX && mouseX < controlX - 8) {
+                    over = key;
                     tooltip = describe(setting);
                 } else if (mouseX >= scrollBarX - 44 && mouseX < scrollBarX - 26) {
-                    over = setting.name + UNDO;
+                    over = key + UNDO;
                     tooltip = List.of(I18n.format("radialmenu.configgui.undoChanges"));
                 } else if (mouseX >= scrollBarX - 22 && mouseX < scrollBarX - 4) {
-                    over = setting.name + RESET;
+                    over = key + RESET;
                     tooltip = List.of(I18n.format("radialmenu.configgui.resetToDefault"));
                 }
             }
         }
         Gfx.endClip();
+        dirt(0, top(), 0, 0xFF404040);
+        dirt(bottom(), height, 0, 0xFF404040);
         Gfx.fill(0, top(), width, top() + 4, 0xFF000000, 0x00000000);
         Gfx.fill(0, bottom() - 4, width, bottom(), 0x00000000, 0xFF000000);
         drawScrollBar();
@@ -405,12 +430,12 @@ public class GuiModConfig extends GuiScreen {
                 }
                 if (row.undo != null && row.undo.mousePressed(mc, mouseX, mouseY)) {
                     row.undo.playPressSound();
-                    put(row.setting, row.setting.get());
+                    for (ConfigFile.Setting setting : settingsOf(row)) put(setting, setting.get());
                     return;
                 }
                 if (row.reset != null && row.reset.mousePressed(mc, mouseX, mouseY)) {
                     row.reset.playPressSound();
-                    put(row.setting, row.setting.defaultValue());
+                    for (ConfigFile.Setting setting : settingsOf(row)) put(setting, setting.defaultValue());
                     return;
                 }
             }
