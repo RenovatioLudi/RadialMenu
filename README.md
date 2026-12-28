@@ -1,5 +1,7 @@
 # Radial Menu
 
+[![CurseForge downloads](https://cf.way2muchnoise.eu/1899635.svg)](https://www.curseforge.com/minecraft/mc-mods/radial-menu-modern)
+
 Hold a key, point at an entry, let go. A wheel of keybindings, chat commands, submenus and Lua scripts for Minecraft
 1.20.1 (Forge, Fabric) and 1.21.1, 26.1.2, 26.2, 26.3 and 26.4 (NeoForge, Fabric). It is client-side only, so it works
 on any server. Fabric needs Fabric API.
