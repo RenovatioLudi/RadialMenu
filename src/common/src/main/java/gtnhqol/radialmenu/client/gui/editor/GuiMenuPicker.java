@@ -10,7 +10,6 @@ import gtnhqol.radialmenu.legacy.I18n;
 import gtnhqol.radialmenu.client.gui.GuiStack;
 import gtnhqol.radialmenu.client.gui.ui.Ui;
 import gtnhqol.radialmenu.client.gui.ui.UiScreen;
-import gtnhqol.radialmenu.client.icon.IconRenderer;
 import gtnhqol.radialmenu.client.profile.ProfileManager;
 import gtnhqol.radialmenu.core.model.MenuNode;
 
@@ -279,14 +278,13 @@ public class GuiMenuPicker extends UiScreen {
                 .drawString(I18n.format("radialmenu.menu.moveNowhere"), contentLeft(), y + 4, Ui.TEXT_MUTED);
         }
 
-        // The icon goes on with the content rather than over the button: an item drawn after one comes out unlit.
+        // No icons on the rows: upstream draws them under the buttons, so they never show in 1.7.10.
         for (int i = 0; i < menus.size() && i < rowPositions.size(); i++) {
             int[] position = rowPositions.get(i);
             if (!isVisibleRow(position[1])) {
                 continue;
             }
             drawBranch(i, position[1]);
-            IconRenderer.draw(menus.get(i).icon, position[0] + 3, position[1] + 2);
         }
     }
 }

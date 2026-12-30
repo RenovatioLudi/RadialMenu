@@ -62,7 +62,6 @@ public final class Ui {
     public static final int CODE_COMMENT = 0xFF8B949E;
     public static final int CODE_OPERATOR = 0xFFD4D4D4;
     public static final int CODE_GUTTER = 0xFF6A6A6A;
-    public static final int CODE_CURRENT_LINE = 0x18FFFFFF;
     public static final int CODE_INDENT_GUIDE = 0x38FFFFFF;
     public static final int CODE_FOLDED = 0x20FFFFFF;
     public static final int CODE_SELECTION = 0x604A90D9;

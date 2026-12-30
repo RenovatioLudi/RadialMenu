@@ -283,14 +283,21 @@ public final class ScriptTask {
         public Varargs invoke(Varargs args) {
             instructionsThisResume += HOOK_INTERVAL;
             if (instructionsThisResume > limits.instructionsPerResume) {
-                throw new Overrun(
+                throw overrun(
                     "script ran " + limits.instructionsPerResume + " instructions without waiting for anything");
             }
             if (System.nanoTime() > resumeDeadlineNanos) {
-                throw new Overrun(
+                throw overrun(
                     "script ran for more than " + limits.nanosPerResume / 1_000_000L + "ms without waiting");
             }
             return LuaValue.NONE;
+        }
+
+        /** Worded like the LuaError upstream throws here: "script:3 ..." and then the traceback. */
+        private Overrun overrun(String message) {
+            String trace = globals.debuglib.traceback(1);
+            String at = trace.substring(trace.indexOf('\t') + 1, trace.indexOf(": in "));
+            return new Overrun(at + " " + message + "\n" + trace);
         }
     }
 }

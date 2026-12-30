@@ -508,9 +508,8 @@ public class GuiScriptEditor extends UiScreen implements GuiIconPicker.Callback 
             int y = textTop + row * LINE_HEIGHT;
             if (line == errorLine) {
                 Gui.drawRect(left + 1, y - 1, right - 1, y + LINE_HEIGHT - 1, Ui.CODE_ERROR_LINE);
-            } else if (line == buffer.caretLine() && !buffer.hasSelection()) {
-                Gui.drawRect(left + 1, y - 1, right - 1, y + LINE_HEIGHT - 1, Ui.CODE_CURRENT_LINE);
             }
+            // No band on the caret's line: upstream fills it at alpha 0x18, which 1.7.10's alpha test throws away.
 
             String number = String.valueOf(line + 1);
             this.fontRendererObj.drawString(
